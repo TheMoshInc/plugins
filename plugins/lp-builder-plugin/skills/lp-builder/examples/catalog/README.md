@@ -2,7 +2,7 @@
 
 `references/presets.md` の各プリセットに対応する、そのまま写せる LP 全体の JSON。
 
-使い方: プリセットを1つ選び、**そのファイルだけ** Read する。**1行＝1章**（1行目は `page`、最終行は閉じ括弧）なので、`offset`/`limit`（2章ずつ）で読む（全体を1回で Read すると 25k トークンで打ち切られる）。章（`sec-NN-*`）単位でコピーし、文言・画像・href を差し替える。**styles は変えない**（ブランド色指定時の `brand`/`accent` 置換のみ例外）。章を減らす場合は `best-practices.md` の「ゴール別の構成目安」に従い、ID の順番を振り直す。
+使い方: プリセットを1つ選び、**そのファイルだけ** Read する。**1行＝1章**（1行目は `page`、最終行は閉じ括弧）なので、`offset`/`limit`（2章ずつ）で読む（全体を1回で Read すると 25k トークンで打ち切られる）。章（`sec-NN-*`）単位でコピーし、文言・画像・href を差し替える。**プリセットで作るときは styles は変えない**（ブランド色指定時の `brand`/`accent` 置換のみ例外）。**方向から作るとき（`references/direction.md` 手順6）は、色・見出しの fontFamily・角丸に限って styles と marks を差し替える**（余白・級数・`mobileFontSize`・`hardBreak` は触らない）。章を減らす場合は `best-practices.md` の「ゴール別の構成目安」に従い、ID の順番を振り直す。
 
 | ファイル | プリセット | ゴール | 章数 |
 |---|---|---|---|
@@ -13,7 +13,7 @@
 | orange_green.json | 橙×緑（ポップ・親しみ） | A LINE友だち登録 | 10 |
 | purple_magenta.json | 紫×マゼンタ（オプトイン・特典配布） | A 無料特典の配布 | 6 |
 
-**text/heading の文言を差し替えるとき（重要）**: `content` は tiptap（`content.json.content[].content[]`）。**`text` ノードの `text` だけ**を書き換え、`marks`（`fontSize`・`mobileFontSize`・`fontFamily`・`color`・bold）と `hardBreak` は触らない。`content` を文字列で上書きすると `mobileFontSize` が消え、SP でも PC のサイズのままになる（エラーにならない）。行を増減するときは、既存と同じ `marks` を付けた `hardBreak` を足し引きする。プレーン文字列のまま残っている要素（PC と SP が同サイズの小さな文字）は、そのまま文字列で書き換えてよい。
+**text/heading の文言を差し替えるとき（重要）**: `content` は tiptap（`content.json.content[].content[]`）。**`text` ノードの `text` だけ**を書き換え、`marks`（`fontSize`・`mobileFontSize`・`fontFamily`・`color`・bold）と `hardBreak` は触らない（方向から作るときの `color`・`fontFamily` の差し替えだけは例外。上の段落）。`content` を文字列で上書きすると `mobileFontSize` が消え、SP でも PC のサイズのままになる（エラーにならない）。行を増減するときは、既存と同じ `marks` を付けた `hardBreak` を足し引きする。プレーン文字列のまま残っている要素（PC と SP が同サイズの小さな文字）は、そのまま文字列で書き換えてよい。
 
 **写すときの必須差し替え**
 - **ID**: catalog の ID はサンプルの章順。構成案表で承認した ID（`sec-{2桁順}-{役割}`）に置き換える。章を抜いたら番号を振り直す
@@ -23,3 +23,5 @@
 - **声・実績の章**: サンプルの人名・感想・数字を残さない。許諾済みの実物に差し替えるか、素材が無ければ `（要記入：お客様の声を1件ご提供ください）` にするか章ごと省く（正本は SKILL.md「必須ルール」の事実情報ルール）
 
 文言はサンプル（副業ライフコーチ講座 / LINE無料テンプレ配布）。数字はすべて仮置き。
+
+**このディレクトリの JSON が正本。** `eval/catalog/gen_catalog.py` と `export_examples.py` は初版を作ったときの生成スクリプトで、その後この配布物側だけを手で更新しているため**内容が古い**（`sec-01b-problem` 章が無い、orange_green は6章のまま等）。`export_examples.py` を実行すると配布プリセットが初版に巻き戻るので**実行しない**。修正はこのディレクトリの JSON を直接編集する。

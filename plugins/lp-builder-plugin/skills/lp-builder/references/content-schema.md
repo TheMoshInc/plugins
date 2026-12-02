@@ -124,7 +124,7 @@
 
 ### flex の中身を中央に寄せる（`justifyContent`）
 
-`display: "flex"` のセクションに **`justifyContent: "center"`** を指定でき、保存・再取得後も保持されることを確認済み（stg で往復確認済み）。`margin` が使えないため、これが横方向の中央寄せの正攻法になる。
+`display: "flex"` のセクションに **`justifyContent: "center"`** を指定でき、保存・再取得後も保持されることを確認済み（往復確認済み）。`margin` が使えないため、これが横方向の中央寄せの正攻法になる。
 
 - ただし**実機の描画までは未検証**。確実を期すなら、**左右に透明のスペーサー列（例 25% / 50% / 25%）と併用**する。`justifyContent` が効けば中央、効かなくても中央の列の中に収まる
 - `alignItems` など他の flex プロパティは未確認。使う前に往復テストで保持を確かめる
@@ -185,6 +185,8 @@
 | 文字を左／右に寄せる | `display:"flex"` の行に、透明スペーサー列（`width` %）と文字の列を並べる。SP は行に `mobileStyles.display:"block"`、列に `mobileStyles.width:"100%"` |
 | 角丸の写真にする | 外枠に `borderRadius`（`overflow:hidden` の強制で写真が角丸に切られる）。高さは内側の `padding` |
 | 横に2枚並べて各々に文字（入口カード） | `display:"flex"` の行の子 section をそれぞれ背景画像にする。SP は行に `mobileStyles.display:"block"`、子に `mobileStyles.width:"100%"`（「PC/SPでレイアウト方向を変える方法」） |
+| 写真を列の高さいっぱいに置き、画面の端まで出す（ヒーローの片側ブリード） | 外枠の `padding` を `"0"` にし、`display:"flex"`・`gap:"0"` の行に、文字の列（`width` 40〜44%・高さは `padding` で作る）と、**中身の無い section を背景画像にした写真の列**（残りの幅）を並べる。写真の列は文字の列と同じ高さに伸び、画面の右端・上下端まで写真が届く（確認済み）。SP は行を `block` にし、写真の列に `mobileStyles.padding:"150px 0"` で高さを作る。背景画像には alt が無いので、写真が伝える事実は文字の側に書く |
+| 写真の地に紙を浮かべ、写真の一部を見せる | 外枠を背景画像にして `padding` を大きく（PC `"160px 60px"`）。中に `flex` の行を置き、不透明の淡色の紙（`width` 60〜62%・`padding` 64px 56px）と透明スペーサー列（残り）を並べる。紙の横に写真が見える。SP は外枠の上の `padding` を 200px ほどにして、紙の前に写真を見せる |
 | 縦位置（上・中央・下） | 内側 section の `padding` の上下配分で決める（`flex` の縦揃えは使わない） |
 
 ### `image` の切り抜き（`attributes.imageClip`）
@@ -209,6 +211,16 @@
 - **元画像の縦横比が分からないときは `imageClip` を付けない**（画像側で比率を揃える）。値を推測しない
 - 枠の高さは縦横比で決まる。`styles.height` は指定しない
 - `image` の `borderRadius` は無い（角丸は「画像を角丸にする（`section` で包む）」）。`imageClip` の枠と組み合わせるときも同じ
+
+### ページ内リンク（同じ LP の章へ飛ぶ）
+
+`button` / `image` の `attributes.href` に `#<要素ID>` を入れると、同じ LP のその要素へ飛ぶ（編集画面の「アンカーリンクをコピー」が作る形式と同じ。MOSH の実装で確認）。`target` は `"_self"` にする（`_blank` だと新しいタブが開く）。飛び先の ID は構成案の表の section の ID（`sec-05-plan-a` など）をそのまま使い、保存前に、その ID の section が content に実在するかを確かめる。
+
+```json
+{ "id": "btn-04-menu-1", "type": "button", "content": "4タイプ診断を見る",
+  "styles": { /* ボタンの通常のスタイル */ }, "mobileStyles": {},
+  "attributes": { "href": "#sec-05-plan-a", "target": "_self" } }
+```
 
 ### `image` にリンクを設定する（クリック可能な画像）
 
@@ -631,7 +643,7 @@ MOSH の実装のコード確認＋実描画確認済み: section・button・ima
 {
   "id": "btn-001",
   "type": "button",
-  "content": "詳しくはこちら",
+  "content": "無料相談を申し込む",
   "layout": { "styles": { "textAlign": "center" } },
   "styles": { "display": "inline-block", "background": "#e94560", "color": "#ffffff", "padding": "16px 48px", "borderRadius": "8px", "cursor": "pointer", "fontSize": "14px", "fontWeight": "bold", "textAlign": "center" },
   "attributes": { "href": "https://...", "target": "_blank" }

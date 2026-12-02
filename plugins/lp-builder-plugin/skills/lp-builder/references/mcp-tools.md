@@ -4,11 +4,11 @@ LPビルダーで使用する MOSH MCP ツールのパラメータ詳細。ツ�
 
 ## 事前調査で使う参照系（LP 系以外）
 
-ヒアリングシートの仮埋め（Step 1）と画像収穫（#7）で読む。いずれも読み取り専用。
+ヒアリングの仮埋め（Step 1）と画像の収穫で読む。いずれも読み取り専用。
 
 | ツール | 用途 |
 |---|---|
-| `getCreatorProducts` / `getCreatorProduct` | 商品名・説明・価格・商品画像（ヒアリング #1・#7） |
+| `getCreatorProducts` / `getCreatorProduct` | 商品名・説明・価格・商品画像（ヒアリングの確認・画像） |
 | `getCreatorProductPlans` | プランの価格・期間（ゴール C/D の判定材料） |
 | `getCreatorLandingPages` / `getCreatorLandingPage` | 既存 LP のトーン・実績表現・使用画像 |
 | `getCreatorMaterials` / `getCreatorMaterialImage` | 素材ライブラリの画像（公開 URL を取得して `image.src` に使う） |
@@ -126,7 +126,7 @@ pathParams: { id }
 bodyParams: { name: string, mimeType: "image/jpeg" | "image/png" | "image/webp" | "image/gif" }
 ```
 
-レスポンス `{ id, moshImageId, fileKey, uploadUrl }` の `uploadUrl`（署名付きURL・**有効期限15分**）へ、Bash から `curl -X PUT --data-binary @<file> -H "Content-Type: <mimeType>" "<uploadUrl>"` で画像本体を PUT する（MCP はこの PUT を代行しない）。
+レスポンス `{ id, moshImageId, fileKey, uploadUrl }` の `uploadUrl`（署名付きURL・**有効期限15分**）へ、Bash から `curl -X PUT --data-binary @<file> -H "Content-Type: <mimeType>" "<uploadUrl>"` で画像本体を PUT する（MCP はこの PUT を代行しない）。**シェルで curl を実行できない環境（Claude デスクトップ・ChatGPT など）ではこの手順は使えない**。ユーザーに「MOSH の LP 編集画面で画像をアップロードしてください」と案内し、下書きにはプレースホルダ素材（SKILL.md「必須ルール」）を置いておく。
 
 **`getCreatorLandingPagesImages`** — LPの画像一覧を取得
 
@@ -164,3 +164,8 @@ pathParams: { id }
 ```
 pathParams: { id, videoId }
 ```
+
+## 章1つだけの差し替え（`putCreatorLandingPageDraftElement`）の大きさの上限
+
+要素1つだけを差し替える `putCreatorLandingPageDraftElement` は、送る要素が大きいと `JSON Parse error: Unrecognized token '<'` で失敗する（約6KB の章は成功、約12KB の章は失敗することを確認）。**手順の行やカードを多く含む章は、`patchCreatorLandingPageDraft` で content 全体を送る**（約40KB で成功を確認済み）。失敗しても下書きは変わらないので、`getCreatorLandingPage` で確かめてから全体送信に切り替える。
+
