@@ -171,7 +171,7 @@ bodyParams: { action, target, embeddedVariables }
 ```
 
 - `action`: `{ actionType, sendEmail, sendLineMessage }`。`actionType` に対応する1つだけ実オブジェクト、もう一方は `null`。中身は `getCreatorScenario` で取得したステップの `sendEmail` / `sendLineMessage` を元にする。**下書き保存前の編集中の内容も送れる**
-- `sendLineMessage.messages[]` は本番と同じ形だが **`postbackActions` / `urlActions` は送れない**ので除く（タップ時のタグ付与などはテスト送信で確認できない）
+- `sendLineMessage.messages[]` は本番と同じ形だが **`postbackActions` / `urlActions` は送れない**ので除く（タップ時のタグ付与などはテスト送信で確認できない）。一方、カルーセルのカード・画像カルーセルの項目・リッチメッセージのマスの **`urlExpiration` は除かずに残す**（キー必須。読んだ値または `null`）
 - `target`: `SEND_LINE_MESSAGE` は必須 `{ contactId, creatorLineChannelId }`、`SEND_EMAIL` は `null`（操作中の MOSH アカウントのメールアドレスへ届く）
   - `contactId` は `postCreatorContactsLineSearch` の結果の `contactId`（`id` ではない）。`creatorLineChannelId` は同じ LINE公式アカウントのID（ワークフローの `creatorLineChannelId`。`null` なら `getCreatorLineChannels` で選ぶ）
 - `embeddedVariables`: `{ lineName, guestName, serviceName, reservationTimeRange, zoomUrl }` を**全て必須**で渡す。実データは参照されず渡した値がそのまま展開される。値が無い項目は空文字、ただし **`zoomUrl` だけは URI 必須**（空文字不可）

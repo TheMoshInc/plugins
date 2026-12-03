@@ -64,13 +64,14 @@ ARCHIVED  : アーカイブ済（事実上の廃止）
 | `LINE_KEYWORD_RESPONSE_MATCHED` | `lineKeywordResponseMatched` | `{ lineKeywordResponseId: number }`。LINEキーワード応答（LINE 公式アカウントに属する。ボディ最上位の `creatorLineChannelId` を一致させないと公開時に 400）。発火条件: 友だちが送った**テキストメッセージ（ユーザー発信のテキストのみ。再送は無視）の全文が、同じ `creatorLineChannelId` のキーワードと完全一致**（大文字小文字は区別。全角/半角などの正規化の有無は未確認）し、かつキーワード応答が**稼働中（`active`）**のとき。キーワード応答の反応頻度が「初回のみ」（`once`）なら同じ友だちには初回一致の1回だけ、「毎回」（`everyTime`）なら**一致のたびに**ワークフローが起動する（ワークフロー側に重複抑止は無い）。キーワード応答の応答メッセージの ON/OFF に関係なく起動する。対象者は送信したコンタクト（コンタクト ID のみ） |
 | `SCHEDULED_PROCESSING` | `scheduledProcessing` | `{ targetType: "contactLine"\|"guest"\|"all", scheduleRules: ScheduleRule[] }`。**出来事ではなく日時で発火する唯一のトリガー**で、発火時点の母集団（`targetType` で決まる）を丸ごと対象にする。`targetType` が `contactLine` / `all` の場合はワークフロー最上位の `creatorLineChannelId` が必須。詳細は後述「SCHEDULED_PROCESSING: `scheduledProcessing`」 |
 
-### trigger テンプレート（必ず8フィールド全部指定）
+### trigger テンプレート（必ず9フィールド全部指定）
 
-`ScenarioTrigger` 型のサブフィールドは `triggerType` + 7つ。`lineChannelContactRegisteredTrigger` は型定義に存在しないため指定禁止。
+`ScenarioTrigger` 型のサブフィールドは `triggerType` + `triggerFilter` + 7つ。**`triggerFilter`（開始条件の絞り込み）はキーの省略が不可**で、新しく作るときは `null`。`getCreatorScenario` で読んだ値はそのまま残す。ただし読んだ `triggerFilter` が `null` でないまま triggerType（`SCHEDULED_PROCESSING` は `targetType`）を変えると、絞り込みに対応しない開始条件では 400「この開始条件には絞り込みを設定できません。」（`SCHEDULED_PROCESSING` で `targetType` を `contactLine` 以外にした場合は「スケジュール設定開始条件の絞り込みはLINEコンタクト向けのときだけ設定できます。」）になる。このときは、管理画面で付けた開始条件の絞り込みが外れることをユーザーに伝え、了承を得てから `null` にする。`lineChannelContactRegisteredTrigger` は型定義に存在しないため指定禁止。
 
 ```json
 {
   "triggerType": "CONTACT_TAG_ADDED",
+  "triggerFilter": null,
   "marketingLeadBenefitReceivedTrigger": null,
   "serviceAppliedTrigger": null,
   "serviceScheduleReminder": null,
@@ -83,13 +84,14 @@ ARCHIVED  : アーカイブ済（事実上の廃止）
 
 ⚠️ **`scheduledProcessing` / `lineKeywordResponseMatched` はキーの省略が不可**（他のサブフィールドと同じく `required`）。使わないトリガーでも `null` を明示しないと `patchCreatorScenario` が 400 で弾く。
 
-`LINE_KEYWORD_RESPONSE_MATCHED` は `lineKeywordResponseMatched: { "lineKeywordResponseId": <line_keyword_response_id> }` だけを実オブジェクトにし、残り6つを `null` にする（形は上の `CONTACT_TAG_ADDED` と同じ要領）。
+`LINE_KEYWORD_RESPONSE_MATCHED` は `lineKeywordResponseMatched: { "lineKeywordResponseId": <line_keyword_response_id> }` だけを実オブジェクトにし、残り6つと `triggerFilter` を `null` にする（形は上の `CONTACT_TAG_ADDED` と同じ要領）。
 
 `LINE_CHANNEL_CONTACT_REGISTERED` の場合はサブフィールドが全て `null`。LINE公式アカウントはボディ最上位の `creatorLineChannelId` で指定する:
 
 ```json
 {
   "triggerType": "LINE_CHANNEL_CONTACT_REGISTERED",
+  "triggerFilter": null,
   "marketingLeadBenefitReceivedTrigger": null,
   "serviceAppliedTrigger": null,
   "serviceScheduleReminder": null,
@@ -107,6 +109,7 @@ ARCHIVED  : アーカイブ済（事実上の廃止）
 ```json
 {
   "triggerType": "SCHEDULED_PROCESSING",
+  "triggerFilter": null,
   "marketingLeadBenefitReceivedTrigger": null,
   "serviceAppliedTrigger": null,
   "serviceScheduleReminder": null,
@@ -260,15 +263,23 @@ ARCHIVED  : アーカイブ済（事実上の廃止）
     "url": "https://example.com/guide",
     "postbackActions": [
       { "postbackActionType": "addContactTag", "contactTagId": 1 }
-    ]
+    ],
+    "urlExpiration": null
   }
 ]
 ```
 - `url` — 本文中に含まれるURLと完全一致でキーにする
-- `postbackActions` — 1〜3件。`postbackActionType` は `"addContactTag"` | `"removeContactTag"`（+ `contactTagId`）
+- `postbackActions` — 1〜3件。`postbackActionType` は `"addContactTag"` | `"removeContactTag"`（+ `contactTagId`）。`null` もありうる（管理画面で URL に有効期限だけを付けた要素を読んだとき）
 - ⚠️ **`urlActions` を設定するメッセージは `isTrackingEnabled: true` が必須**。`isTrackingEnabled: false` のまま `urlActions` を 1 件以上入れると、保存・公開は通るが**実行時に「トラッキング無効ではアクションは使用できません」で `FAILED`** になり、そのコンタクトの後続ステップも打ち切られる（保存時・公開時のガードは無い）。`urlActions` 不要なら `null`、使うなら `isTrackingEnabled: true` の組み合わせだけが有効
 
-CarouselItem の形（`postbackActions` はキー省略不可。設定しない場合は `null` を明示する）:
+**`urlExpiration`（URL の有効期限）**: TEXT の `urlActions[]` の要素・CarouselItem・ImageCarouselItem・RichMessageCell の4か所にあり、**どれもキーの省略は不可**（省略すると入力検証で弾かれ、保存できない）。
+- 新しく作る要素は `null`（期限なし）にする
+- `getCreatorScenario` で読んだ要素を送り返すときは、**値をそのまま残す**。`stages` は配列まるごとの置き換えなので、`null` にすると管理画面で設定した期限が黙って消える
+- 期限を新しく付ける・変えることはこのスキルでは行わない。頼まれたら、MOSH の管理画面のワークフロー編集で設定するよう案内する（使えるかはアカウントによって異なる）
+- 値の形は `{ "expirationType": "relative", "afterDays": 0-30, "afterHours": 0-23, "afterMinutes": 0-59 }`（送信からの時間）。期限が付いた URL を含む TEXT メッセージの `isTrackingEnabled` を `false` にすると 400 になる（期限は計測用の短縮 URL に付くため）
+- 403「URL の有効期限は利用できません。」が返ったら、`null` にして送り直さない（期限が消える）。そのアカウントでは期限付きのまま MCP から編集できないことを伝え、管理画面での編集を案内する
+
+CarouselItem の形（`postbackActions`・`urlExpiration` はキー省略不可。設定しない場合は `null` を明示する）:
 ```json
 {
   "imageUrl": "https://...",
@@ -276,7 +287,8 @@ CarouselItem の形（`postbackActions` はキー省略不可。設定しない�
   "text": "本文(1-60)",
   "buttonText": "ボタン(1-20)",
   "buttonUrl": "https://...（設定しない場合は null）",
-  "postbackActions": null
+  "postbackActions": null,
+  "urlExpiration": null
 }
 ```
 - `postbackActions` — ボタンタップ時に実行するアクション（1〜3件。キー自体の省略は不可で、設定しない場合は `null` を明示）。
@@ -285,12 +297,13 @@ CarouselItem の形（`postbackActions` はキー省略不可。設定しない�
   ⚠ `sendMessage` の内側の `messageType` は**小文字 `"text"`**（トップレベルの `messages[].messageType` の
   大文字 `"TEXT"` とは綴りが異なるので混同しない）。
 
-ImageCarouselItem の形（`postbackActions` の仕様は CarouselItem と同じ）:
+ImageCarouselItem の形（`postbackActions`・`urlExpiration` の仕様は CarouselItem と同じ）:
 ```json
 {
   "image": "https://...",
   "url": "https://...（設定しない場合は null）",
-  "postbackActions": null
+  "postbackActions": null,
+  "urlExpiration": null
 }
 ```
 
@@ -330,13 +343,14 @@ ImageCarouselItem の形（`postbackActions` の仕様は CarouselItem と同じ
 
 **`messages[]` の各要素はスキーマ上 `previewMoshImageId` が必須（`min(1)` の文字列）で、これは PATCH（下書き保存）時にも構造検証される。** `benefitId`/`serviceId` のように「保存は通り、稼働時にだけ検証される」参照IDとは扱いが異なり、`VIDEO` メッセージオブジェクトを `messages[]` に入れる時点で両方揃っていないと 400 になる。「`muxAssetId` だけ入れて `previewMoshImageId` は後で埋める」という半端な `VIDEO` メッセージは保存できない。`messages` 配列自体は0件のままでも下書き保存できるため、動画メッセージを保留する場合は配列からその要素を外しておく。
 
-RichMessageCell の形（`postbackActions` の仕様は CarouselItem と同じ。`cells` の要素数は
+RichMessageCell の形（`postbackActions`・`urlExpiration` の仕様は CarouselItem と同じ。`cells` の要素数は
 `splitPattern` に対応: `ONE_BLOCK`=1 / `LEFT_RIGHT_SPLIT`=2 / `TOP_BOTTOM_SPLIT`=2 / `GRID_FOUR`=4。
 マスは左上から右下への行優先順）:
 ```json
 {
   "url": "https://...（設定しない場合は null）",
-  "postbackActions": null
+  "postbackActions": null,
+  "urlExpiration": null
 }
 ```
 

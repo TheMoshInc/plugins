@@ -115,6 +115,8 @@ action 側にも参照リソースが必要なケースがある:
 }
 ```
 
+**`bodyParams` は JSON の文字列にせず、オブジェクトのまま渡す。** `stages` が長く入れ子が深くても同じ。文字列で渡すと「bodyParams: … expected object, received string」の入力検証エラーになり、保存されない。このエラーが出たら、同じ文字列を形だけ変えて送り直さず、オブジェクトにして送り直す。
+
 `stages` は**配列まるごと置き換え**になる想定で組む。1ステージ目の `trigger` は必ず指定し、2ステージ目以降は `trigger` フィールド自体を省略する（先頭ステージの trigger を契機に連鎖実行される）。`trigger: null` は使用禁止 — スキーマは optional・非 nullable のため `null` は Zod バリデーションで弾かれる（ワークフロー編集画面本体も 2 ステージ目以降は trigger キー無しで送信する）。
 
 PATCH 時は `action` 配下の構造が **`scenarioActionForUpdate`** 系（`condition` だけ `scenarioActionConditionForUpdate`）になる点に注意。詳細は content-schema 参照。
@@ -217,9 +219,9 @@ MOSHのAPIは `ACTIVE` 化時に埋め込み変数の可否を検証しない（
 }
 ```
 
-### B. `trigger` も `triggerType` + 7サブオブジェクト全て指定
+### B. `trigger` も `triggerType` + `triggerFilter` + 7サブオブジェクト全て指定
 
-`ScenarioTrigger` 型のサブフィールドは `triggerType` 以外に 7 つ（`marketingLeadBenefitReceivedTrigger` / `serviceAppliedTrigger` / `serviceScheduleReminder` / `contactTagAdded` / `inflowActionConverted` / `scheduledProcessing` / `lineKeywordResponseMatched`）。対応する 1 フィールドだけ実オブジェクト、他は `null`（**`scheduledProcessing` / `lineKeywordResponseMatched` を書き忘れると 400 になる**）。`lineChannelContactRegisteredTrigger` は型定義に存在しないため指定禁止。`LINE_CHANNEL_CONTACT_REGISTERED` の場合はサブフィールドが全て `null` で、LINE公式アカウントはボディ最上位の `creatorLineChannelId` で指定する。詳細は content-schema 参照。
+`ScenarioTrigger` 型のサブフィールドは `triggerType` 以外に `triggerFilter`（開始条件の絞り込み。キー省略不可で、新しく作るときは `null`。読んだ値はそのまま残す）と 7 つ（`marketingLeadBenefitReceivedTrigger` / `serviceAppliedTrigger` / `serviceScheduleReminder` / `contactTagAdded` / `inflowActionConverted` / `scheduledProcessing` / `lineKeywordResponseMatched`）。対応する 1 フィールドだけ実オブジェクト、他は `null`（**`scheduledProcessing` / `lineKeywordResponseMatched` を書き忘れると 400 になる**）。`lineChannelContactRegisteredTrigger` は型定義に存在しないため指定禁止。`LINE_CHANNEL_CONTACT_REGISTERED` の場合はサブフィールドが全て `null` で、LINE公式アカウントはボディ最上位の `creatorLineChannelId` で指定する。詳細は content-schema 参照。
 
 ### C. PATCH 時は `*ForUpdate` 系を使う
 
@@ -248,6 +250,8 @@ MOSHのAPIは `ACTIVE` 化時に埋め込み変数の可否を検証しない（
 - `VIDEO` → `{ messageType: "VIDEO", muxAssetId, previewMoshImageId }`（`muxAssetId` はユーザーから渡された mp4 を MCP からアップロードして取得できる。手順は content-schema.md「VIDEO の `muxAssetId` の取得方法」）
   - **`previewMoshImageId` は保存の前に必ず `getMeMediaImage` で `status` が `ready` であることを確かめる**（ユーザーから渡された ID も同じ。保存時に検証されず、`processing` / `failed` のまま保存すると配信で画像が壊れる）。`processing` なら待って取り直し、`failed` ならその画像では保存せず上げ直しを頼む。ファイル共有の画像は非公開で使えない。上げ方は content-schema.md「`previewMoshImageId` の取得方法」
 - `RICH_MESSAGE` → `{ messageType: "RICH_MESSAGE", altText, imageUrl, imageWidth, imageHeight, splitPattern, cells[] }`（`imageUrl` も同様に MCP アップロードで取得可）
+
+`urlActions[]` の要素・カルーセル・画像カルーセル・リッチメッセージのマスは **`urlExpiration` のキーが必須**（新規は `null`、読んだ値はそのまま。期限の設定・変更は管理画面を案内）。詳細は content-schema.md「`urlExpiration`（URL の有効期限）」
 
 詳細（`urlActions`/`postbackActions`の形・`RICH_MESSAGE`の`cells`件数対応表等）は content-schema.md の
 「SEND_LINE_MESSAGE」節を参照。
