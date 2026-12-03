@@ -7,7 +7,7 @@
 | どこで | 何を検証するか |
 |---|---|
 | 管理画面（ブラウザ） | 形式 JPEG/PNG・1MB 以下・px 完全一致（MCP では通らない） |
-| アップロード枠の発行（`postCreatorMaterialImageUpload`） | 形式 JPEG/PNG/**WebP**・**100MB** 以下だけ |
+| アップロード枠の発行（`postMeMediaUploadUrls`） | 形式 JPEG/PNG/**WebP** だけ |
 | リッチメニューの作成・更新 | **画像を取得できるかだけ。** 解像度・容量・形式は見ずに LINE へ転送する |
 
 したがって:
@@ -53,27 +53,19 @@ sips -s format jpeg -s formatOptions 80 "<入力>" --out "<出力>.jpg"  # 1MB �
 
 ### 4. 識別子（`moshMediaId`）を得る
 
-**(a) のアップロードは、作成・更新の承認を得た後に行う**（SKILL.md 承認の判定表）。承認前に済ませてよいのは手順1〜3（実測・加工）まで。却下された場合に使われない画像を残さないため。
+**アップロードは、作成・更新の承認を得た後に行う**（SKILL.md 承認の判定表）。承認前に済ませてよいのは手順1〜3（実測・加工）まで。却下された場合に使われない画像を残さないため。**識別子を推測・創作しない。**
 
-次のどちらか。**識別子を推測・創作しない。**
-
-**(a) 手元の画像を上げる（通常はこちら）**
-
-1. `postCreatorMaterialImageUpload` に `fileName`・`mimeType`（`image/jpeg` か `image/png`）・`fileSizeBytes`（実測値）を渡し、`moshMediaId` と `uploadUrl` を受け取る
-2. 本体を送る（`uploadUrl` は発行から15分で失効。切れたら1からやり直し、古い `moshMediaId` は捨てる）
+1. `postMeMediaUploadUrls` に `name`（拡張子つきのファイル名）と `type`（JPEG は `imageJpeg`、PNG は `imagePng`）を渡し、`moshMediaId` と `uploadUrl` を受け取る。**`isPrivate` は付けない**（省略で公開になる。非公開の画像はリッチメニューの作成・更新で取得できずエラーになる）
+2. 本体を送る（`uploadUrl` は発行から15分で失効。切れたら1からやり直し、古い `moshMediaId` は捨てる。Content-Type は付けなくてよい）
 
    ```bash
-   curl -sS -X PUT --fail-with-body -H "Content-Type: <mimeType>" --upload-file "<画像パス>" "<uploadUrl>"
+   curl -sS -X PUT --fail-with-body --upload-file "<画像パス>" "<uploadUrl>"
    ```
 
-3. 返った `moshMediaId` を `backgroundMoshImageId` に入れる
+3. `getMeMediaImage`（`moshMediaId`）で処理状況を確かめる。`processing` なら10秒ほど待って取り直す（最大6回）。**`ready` になるまで作成・更新に進まない。** `failed`、または6回とも `processing` なら1からやり直す（古い `moshMediaId` は捨てる）
+4. `ready` になった `moshMediaId` を `backgroundMoshImageId` に入れる
 
-- **ファイル共有への登録（`postCreatorMaterialImage`）はしない。** リッチメニューには不要で、登録すると共有URLが発行された「ファイル共有」の項目が増える
-- 送信直後は MOSH 側の準備が終わっておらず、作成・更新が「背景画像の取得に失敗しました。」になることがある。扱いは SKILL.md「エラーが返ったとき」
-
-**(b) ファイル共有に登録済みの画像を使う**
-
-`getCreatorMaterialImage` の返り値の `moshMediaId` を使う（準備は完了済み）。この場合も、返り値の画像URLから `curl -sSo` で手元に取得し、**手順2の条件を確かめてから**使う（ファイル共有の画像はリッチメニュー用の寸法とは限らない）。
+- **ファイル共有（`postCreatorMaterialImageUpload` / `postCreatorMaterialImage` / `getCreatorMaterialImage`）の画像は使わない。** ファイル共有の画像は非公開のため、リッチメニューの作成・更新で取得できず「背景画像の取得に失敗しました。」になる。ファイル共有にある画像を使いたいと言われたら、元の画像ファイルを渡してもらい、上の手順で上げ直す
 
 ### 5. 作成・更新に反映する
 

@@ -297,7 +297,7 @@ ImageCarouselItem の形（`postbackActions` の仕様は CarouselItem と同じ
 **`CAROUSEL`（`imageUrl`）/ `IMAGE_CAROUSEL`（`image`）/ `RICH_MESSAGE`（`imageUrl`）の画像は MCP からアップロードできる（MCP対応済み）**: これらはスキーマ上 `format: uri` の単なる文字列で、`VIDEO` の `previewMoshImageId` のような特別な ID 紐付けは無い。ユーザーから渡された画像ファイルがある場合、次の手順で**ファイル共有の共有URL**を作り、それを `imageUrl`/`image` に設定する。
 
 1. 画像は **JPEG か PNG** に限る（LINE が受け付ける形式。WebP・GIF はアップロードできても配信で使えない）
-2. 次項「`previewMoshImageId` の取得方法」の手順1〜3と同じアップロードフローで画像を作成する（`postCreatorMaterialImage` が成功＝変換完了まで待つ）
+2. `wc -c < "<ファイルパス>"` で実測したサイズを使い、`postCreatorMaterialImageUpload`（`fileName`・`mimeType`＝`image/jpeg`|`image/png`・`fileSizeBytes`＝実測値）で枠を発行し、`uploadUrl`（**発行から15分で失効**）へ `curl -sS -X PUT --fail-with-body -H "Content-Type: <mimeType>" --upload-file "<ファイルパス>" "<uploadUrl>"` で送る。続けて `postCreatorMaterialImage`（`title`・`moshMediaId`・`fileSizeBytes`＝同じ実測値）で登録する。変換が終わる前は 400 で弾かれるので、同じ値のまま5秒ほど待って登録だけを最大3回まで再試行する（枠の発行と PUT はやり直さない）
 3. 作成時に共有リンクが1本自動で発行されているので、`getCreatorMaterialContentLinks`（`pathParams: { id: materialId }`）で `expiresAt` が `null` のものの `slug` を取る（新しく発行しない）
 4. `<接続先の環境のホスト>/materials/<slug>` を組み立てて設定する。ホストは本番 `https://mosh.jp` / staging `https://develop.mosh.jp`。分からなければユーザーに確認し、推測しない。`slug` を推測・創作しない
 
@@ -317,15 +317,16 @@ ImageCarouselItem の形（`postbackActions` の仕様は CarouselItem と同じ
 
 この手順で得られる `muxAssetId` はワークフローとは独立に MOSH 側へ保存される（どの `messages[]` にも紐付けなくても失われない）。ただし **`previewMoshImageId` が無いまま `VIDEO` メッセージだけ先に保存することはできない**理由は次項の末尾を参照。
 
-**`previewMoshImageId`（動画のサムネイル代わりに表示する静止画）の取得方法**: `muxAssetId` と異なりサーバー側で実在検証されないため、捏造すると「保存はできるが配信時に壊れた画像になる」無言の失敗になる。`previewMoshImageId` は MOSH 共通の「Core Media（画像）」IDで、`postCreatorMaterialImageUpload` → PUT → `postCreatorMaterialImage` のアップロードフローで得られる `moshMediaId` と同じ ID 空間（両方とも内部的に同じ `createMedia`／`postMediumSearch(type: images)` を経由する。手順は本スキル単体で完結し、他スキルのインストールを前提としない）。次の手順で取得する。
+**`previewMoshImageId`（動画のサムネイル代わりに表示する静止画）の取得方法**: `muxAssetId` と異なりサーバー側で実在検証されないため、捏造すると「保存はできるが配信時に壊れた画像になる」無言の失敗になる。`previewMoshImageId` は MOSH 共通の「Core Media（画像）」ID で、**公開**の画像でなければならない。次の手順で取得する。
 
-1. `wc -c < "<ファイルパス>"` でファイルサイズ（bytes）を実測し（申告推測しない。ずれてもエラーにならず表示だけ壊れる無言の失敗になる）、`postCreatorMaterialImageUpload`（`fileName`・`mimeType`＝`image/jpeg`|`image/png`|`image/webp`のいずれか・`fileSizeBytes`＝実測値）でアップロードセッションを発行し、`moshMediaId` と `uploadUrl` を受け取る
-2. `uploadUrl`（**発行から15分で失効**）へ Bash で `curl -X PUT --data-binary @<file> -H "Content-Type: <mimeTypeと同じ値>" "<uploadUrl>"` を実行する。失効後に失敗したら手順1からやり直す（`moshMediaId` も変わるため古い値は使わない）
-3. `postCreatorMaterialImage`（`title` は任意の名前、`moshMediaId`、`fileSizeBytes` は手順1と同じ実測値を渡す）を呼ぶ。**変換が終わる前（`ready` になる前）は 400 で弾かれる**ため、失敗したら**同じ `moshMediaId`/`fileSizeBytes`/`title` のまま**5秒ほど待って登録だけを最大3回まで再試行する（枠の発行とPUTはやり直さない。やり直すと孤児のメディアレコードが増える）。3回とも拒否されたら止めて、本体は送信済みだが変換待ちであることをユーザーに伝える（`moshMediaId` は生きているので後から登録だけ再開できる）
-4. 成功したら、手順1で得た `moshMediaId` をそのまま `previewMoshImageId` に設定する
-5. 手順3で作成される「画像素材」はワークフロー用途では不要な副産物なので、`previewMoshImageId` を控えたら `deleteCreatorMaterialImage` でその素材を削除してよい（削除されるのは素材の紐付けのみで、`previewMoshImageId` として使っている Core Media 側の画像本体は消えない）
+1. `postMeMediaUploadUrls` に `name`（拡張子つきのファイル名）と `type`（`imageJpeg` / `imagePng`）を渡し、`moshMediaId` と `uploadUrl` を受け取る。**`isPrivate` は付けない**（省略で公開になる。非公開だと LINE が画像を取得できない）
+2. `uploadUrl`（**発行から15分で失効**）へ Bash で `curl -sS -X PUT --fail-with-body --upload-file "<ファイルパス>" "<uploadUrl>"` を実行する（Content-Type は不要）。失効後に失敗したら手順1からやり直す（`moshMediaId` も変わるため古い値は使わない）
+3. `getMeMediaImage`（`moshMediaId`）で処理状況を確かめる。`processing` なら10秒ほど待って取り直す（最大6回）。`failed`、または6回とも `processing` なら手順1からやり直す
+4. `ready` になった `moshMediaId` を `previewMoshImageId` に設定する
 
-確実な取得経路が用意できない場合（ユーザーが画像を渡せない等）は、捏造せず VIDEO メッセージの追加を保留してユーザーに相談する。同じアップロードフローはより詳しく `file-share` スキルの `references/upload-guide.md` にも書かれている（インストール済みなら合わせて参照してよいが、本節だけで手順は完結する）。
+ユーザーから「アップロード済み」として ID を渡された場合も、手順3（`getMeMediaImage` で `ready` を確認）から行う。
+
+**ファイル共有（`postCreatorMaterialImageUpload` / `postCreatorMaterialImage`）で上げた画像は使わない。** ファイル共有の画像は非公開のため、サムネイルとして表示できない。確実な取得経路が用意できない場合（ユーザーが画像を渡せない等）は、捏造せず VIDEO メッセージの追加を保留してユーザーに相談する。
 
 **`messages[]` の各要素はスキーマ上 `previewMoshImageId` が必須（`min(1)` の文字列）で、これは PATCH（下書き保存）時にも構造検証される。** `benefitId`/`serviceId` のように「保存は通り、稼働時にだけ検証される」参照IDとは扱いが異なり、`VIDEO` メッセージオブジェクトを `messages[]` に入れる時点で両方揃っていないと 400 になる。「`muxAssetId` だけ入れて `previewMoshImageId` は後で埋める」という半端な `VIDEO` メッセージは保存できない。`messages` 配列自体は0件のままでも下書き保存できるため、動画メッセージを保留する場合は配列からその要素を外しておく。
 
