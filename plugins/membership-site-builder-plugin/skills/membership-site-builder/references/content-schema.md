@@ -55,7 +55,7 @@
 
 ### 本文（`body`）
 
-- **Markdown として解釈されない。** プレーンテキストなら改行が段落になるだけ。見出し・太字・箇条書き・リンク・Vimeo 埋め込みは Tiptap JSON で書く（[rich-body.md](rich-body.md)）
+- **Markdown として解釈されない。** プレーンテキストなら改行が段落になるだけ。見出し・太字・文字色・中央揃え・箇条書き・表・リンク・Vimeo 埋め込みは Tiptap JSON で書く（[rich-body.md](rich-body.md)）
 - 読み取り時は現在のエディタが保存した Tiptap JSON 文字列で返る。旧サイトから移行したコンテンツは HTML 断片、初期データはプレーンテキストのこともある
 - 更新するときの手順は [rich-body.md](rich-body.md) の「書くときに守ること」が正（取得した本文を土台にする）
 
