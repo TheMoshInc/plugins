@@ -312,7 +312,7 @@ ImageCarouselItem の形（`postbackActions`・`urlExpiration` の仕様は Caro
 1. 画像は **JPEG か PNG** に限る（LINE が受け付ける形式。WebP・GIF はアップロードできても配信で使えない）
 2. `wc -c < "<ファイルパス>"` で実測したサイズを使い、`postCreatorMaterialImageUpload`（`fileName`・`mimeType`＝`image/jpeg`|`image/png`・`fileSizeBytes`＝実測値）で枠を発行し、`uploadUrl`（**発行から15分で失効**）へ `curl -sS -X PUT --fail-with-body -H "Content-Type: <mimeType>" --upload-file "<ファイルパス>" "<uploadUrl>"` で送る。続けて `postCreatorMaterialImage`（`title`・`moshMediaId`・`fileSizeBytes`＝同じ実測値）で登録する。変換が終わる前は 400 で弾かれるので、同じ値のまま5秒ほど待って登録だけを最大3回まで再試行する（枠の発行と PUT はやり直さない）
 3. 作成時に共有リンクが1本自動で発行されているので、`getCreatorMaterialContentLinks`（`pathParams: { id: materialId }`）で `expiresAt` が `null` のものの `slug` を取る（新しく発行しない）
-4. `<接続先の環境のホスト>/materials/<slug>` を組み立てて設定する。ホストは本番 `https://mosh.jp` / staging `https://develop.mosh.jp`。分からなければユーザーに確認し、推測しない。`slug` を推測・創作しない
+4. `<接続先の環境のホスト>/materials/<slug>` を組み立てて設定する。ホストは本番なら `https://mosh.jp`。接続先が分からなければユーザーに確認し、推測しない。`slug` を推測・創作しない
 
 画像の共有URLは画面ではなく画像そのものを返すため、LINE の画像URLとして使える。
 
