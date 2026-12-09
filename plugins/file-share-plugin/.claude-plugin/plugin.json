@@ -1,5 +1,9 @@
 {
   "name": "file-share-plugin",
   "description": "Adds a file-share skill for managing MOSH shared files",
-  "version": "0.1.3"
+  "version": "0.1.3",
+  "author": {
+    "name": "MOSH Inc.",
+    "url": "https://mosh.jp"
+  }
 }

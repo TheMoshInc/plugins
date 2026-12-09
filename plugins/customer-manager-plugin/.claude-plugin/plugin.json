@@ -1,5 +1,9 @@
 {
   "name": "customer-manager-plugin",
   "description": "Adds customer-manager and customer-broadcast skills for searching MOSH customers (service purchasers), viewing their details and reservations, managing customer tags, and sending them broadcast messages",
-  "version": "0.3.2"
+  "version": "0.3.2",
+  "author": {
+    "name": "MOSH Inc.",
+    "url": "https://mosh.jp"
+  }
 }

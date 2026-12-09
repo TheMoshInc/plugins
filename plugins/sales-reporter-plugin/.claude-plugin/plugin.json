@@ -1,5 +1,9 @@
 {
   "name": "sales-reporter-plugin",
   "description": "Adds a sales-reporter skill for checking and analyzing MOSH sales",
-  "version": "0.3.0"
+  "version": "0.3.0",
+  "author": {
+    "name": "MOSH Inc.",
+    "url": "https://mosh.jp"
+  }
 }

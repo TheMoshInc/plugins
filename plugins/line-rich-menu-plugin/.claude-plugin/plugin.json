@@ -1,5 +1,9 @@
 {
   "name": "line-rich-menu-plugin",
   "description": "Adds a line-rich-menu skill for creating and managing MOSH LINE rich menus",
-  "version": "0.3.1"
+  "version": "0.3.1",
+  "author": {
+    "name": "MOSH Inc.",
+    "url": "https://mosh.jp"
+  }
 }
