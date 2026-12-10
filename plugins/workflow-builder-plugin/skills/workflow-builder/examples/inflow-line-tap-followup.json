@@ -13,7 +13,8 @@
 					"inflowActionId": 5
 				},
 				"scheduledProcessing": null,
-				"lineKeywordResponseMatched": null
+				"lineKeywordResponseMatched": null,
+				"calendarBookingConfirmed": null
 			},
 			"action": {
 				"actionType": "SEND_LINE_MESSAGE",

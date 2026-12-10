@@ -31,6 +31,7 @@ MCP ツール (`*Scenario*` および `*InflowAction*` / `*TrackingConsent*`) �
 | `INSTALLMENT_PAYMENT_FAILED`（分割決済失敗） | 不要（トリガー自体が ID を持たない。既存リソースの確認も不要） |
 | `SUBSCRIPTION_PAYMENT_FAILED`（サブスク決済失敗） | 不要（トリガー自体が ID を持たない。既存リソースの確認も不要。初回失敗のみ発火し、同一請求期間内の決済リトライ失敗では再発火しない） |
 | `LINE_KEYWORD_RESPONSE_MATCHED`（LINEキーワード応答） | **LINEキーワード応答** が1つ以上（`lineKeywordResponseId` は `getCreatorLineKeywordResponses` で取得・確認可）。キーワード応答は LINE 公式アカウントに属するため、**ワークフロー最上位の `creatorLineChannelId` をキーワード応答が属するアカウントと一致させる**（どのアカウントのものかもユーザーに確認。挙動は content-schema の trigger 表） |
+| `CALENDAR_BOOKING_CONFIRMED`（予約の申し込み） | **予約メニュー**（`calendarBookingItemId` をユーザーから確認。MCP に検索ツール無し）。特定の日程だけを対象にするなら、その予約の開始日時も確認する |
 | `SCHEDULED_PROCESSING`（スケジュール設定） | 対象母集団（`targetType`）次第。`contactLine` / `all` は **LINE公式アカウント** が連携済み（`creatorLineChannelId` を`getCreatorLineChannels`で取得・確認可）、`guest` は不要。発火日時・頻度・終了条件はユーザーに確認する（content-schema の「SCHEDULED_PROCESSING: `scheduledProcessing`」参照） |
 
 action 側にも参照リソースが必要なケースがある:
@@ -219,9 +220,9 @@ MOSHのAPIは `ACTIVE` 化時に埋め込み変数の可否を検証しない（
 }
 ```
 
-### B. `trigger` も `triggerType` + `triggerFilter` + 7サブオブジェクト全て指定
+### B. `trigger` も `triggerType` + `triggerFilter` + 8サブオブジェクト全て指定
 
-`ScenarioTrigger` 型のサブフィールドは `triggerType` 以外に `triggerFilter`（開始条件の絞り込み。キー省略不可で、新しく作るときは `null`。読んだ値はそのまま残す）と 7 つ（`marketingLeadBenefitReceivedTrigger` / `serviceAppliedTrigger` / `serviceScheduleReminder` / `contactTagAdded` / `inflowActionConverted` / `scheduledProcessing` / `lineKeywordResponseMatched`）。対応する 1 フィールドだけ実オブジェクト、他は `null`（**`scheduledProcessing` / `lineKeywordResponseMatched` を書き忘れると 400 になる**）。`lineChannelContactRegisteredTrigger` は型定義に存在しないため指定禁止。`LINE_CHANNEL_CONTACT_REGISTERED` の場合はサブフィールドが全て `null` で、LINE公式アカウントはボディ最上位の `creatorLineChannelId` で指定する。詳細は content-schema 参照。
+`ScenarioTrigger` 型のサブフィールドは `triggerType` 以外に `triggerFilter`（開始条件の絞り込み。キー省略不可で、新しく作るときは `null`。読んだ値はそのまま残す）と 8 つ（`marketingLeadBenefitReceivedTrigger` / `serviceAppliedTrigger` / `serviceScheduleReminder` / `contactTagAdded` / `inflowActionConverted` / `scheduledProcessing` / `lineKeywordResponseMatched` / `calendarBookingConfirmed`）。対応する 1 フィールドだけ実オブジェクト、他は `null`（**`scheduledProcessing` / `lineKeywordResponseMatched` / `calendarBookingConfirmed` を書き忘れると弾かれる**。既存のワークフローを読んで送り直すときも、読んだ trigger に無いキーは `null` で足す）。`lineChannelContactRegisteredTrigger` は型定義に存在しないため指定禁止。`LINE_CHANNEL_CONTACT_REGISTERED` の場合はサブフィールドが全て `null` で、LINE公式アカウントはボディ最上位の `creatorLineChannelId` で指定する。詳細は content-schema 参照。
 
 ### C. PATCH 時は `*ForUpdate` 系を使う
 
@@ -270,6 +271,7 @@ MOSHのAPIは `ACTIVE` 化時に埋め込み変数の可否を検証しない（
 |---|---|
 | `getCreatorScenarios` の `lifecycle` に `"ACTIVE"` を指定 | 一覧クエリの enum は `"INACTIVE_ACTIVE"` か `"ARCHIVED"` の2値のみ（更新系 `patchCreatorScenariosLifecycle` の3値 enum とは別物。詳細は [references/mcp-tools.md](references/mcp-tools.md)） |
 | `CONDITION(BANK_TRANSFER_STATUS)` で `conditionBankTransferStatus` を省略する／他の conditionType 使用時に `conditionBankTransferStatus: null` を書き忘れる | condition のサブフィールドは 5つ（`conditionServiceApplicationStatus` / `conditionContactTag` / `conditionAutoWebinarParticipation` / `conditionAutoWebinarWatchTime` / `conditionBankTransferStatus`）を毎回全部指定する。対応する1つだけ実オブジェクト、残り4つは null |
+| 両方の branch に同じ処理（待機・メールなど）を複製する。「分岐の後ろにはステップを続けられない」と思い込む | CONDITION の後ろ（同じ stages 配列で CONDITION の次）に置いたステージは合流後で、どちらの branch を通った人も全員が通る。「分岐が終わったら全員に」は合流後に 1 回だけ置く（[references/best-practices.md](references/best-practices.md) のノード接続ルール） |
 | `SEND_EMAIL` の `subject` に `{{...}}` 埋め込み変数を使う | 変数が解決されるのは本文のみ。件名に入れるとプレースホルダがそのまま残る。件名は固定文言にする |
 
 ## References

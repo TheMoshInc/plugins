@@ -29,7 +29,7 @@
 
 - `stages[]` は上から順に実行される直列の並び。先頭 stage だけが `trigger` を持つ
 - **`branches[]` の各要素が `matchValue`（true / false）と、その分岐で実行する子ステージの木（`stages[]`）を丸ごと埋め込んでいる**。ジャンプ先の参照ではなく実体なので、**どちらの側で何が起きるかを構造だけで 100% 確定できる**（trueなら◯◯、falseなら△△、と日本語で書き下せる）
-- **`stages: []`（空配列）は「その側は何もせず終わり」**。もう片方の branch に合流するのでも、後続に進むのでもない
+- **`stages: []`（空配列）は「その側では何もしない」**。その側の人は何もせずに CONDITION の後ろ（合流後）へ進み、合流後にステップが無ければそこで終わる。もう片方の branch に入るのではない
 - 分岐は再帰する（branch の中にさらに CONDITION を置ける）
 - `conditionType` ごとのサブフィールド、`actionType` ごとのサブフィールド、ID の型といった**構造スキーマの網羅表は builder の content-schema.md が正本**。本ファイルでは再掲しない
 - **trigger のサブフィールド名は、構造（`getCreatorScenario`）と実績（`getCreatorScenariosExecutions`）で違う**。構造側は builder の content-schema.md「triggerType と対応サブフィールド」の形（例: キーワード応答は `lineKeywordResponseMatched: { lineKeywordResponseId }`）、実績側は下の「`getCreatorScenariosExecutions` レスポンスの読み方」の表の形（同 `lineKeywordResponseMatchedTrigger: { lineKeywordResponseId, name }`）。片方のキー名でもう片方を探して「trigger が無い」と誤読しない
@@ -40,7 +40,7 @@
 
 - **前（上流）**: 同じ `stages[]` 配列内で添字が小さい／その配列を含む branch の CONDITION ステージ、およびそのさらに祖先
 - **到達しない**: 別の branch サブツリーの中にあるステージ同士は、**互いに実行されない**（true 側の人は false 側のステージを一切通らない）。「上に書いてあるから先に実行される」は誤り
-- **合流**: CONDITION ステージの**次の要素（同じ配列内の後続ステージ）**には、両 branch を通った人が合流して到達する。この構成は現在作れない形で、判定は [mistake-patterns.md](mistake-patterns.md) の S-3 が正本
+- **合流**: CONDITION ステージの**次の要素（同じ配列内の後続ステージ）**には、両 branch を通った人（空の branch の人も含む）が合流して到達する。合流は正常な構成で、意図との食い違いの判定は [mistake-patterns.md](mistake-patterns.md) の S-3 が正本
 
 ## 実行モデルとスナップショット
 
@@ -58,7 +58,7 @@
 - **`lifecycle: INACTIVE` は「未公開」「下書き」のどちらとも言い切らない**。作成直後の下書きも、公開後に停止した状態も `INACTIVE`。「一度も公開・稼働していない」と言えるのは `getCreatorScenarioSnapshots` が空配列、または `getCreatorScenariosExecutions` が 404（スナップショット不在）のときだけ。`INACTIVE` だけなら「今は公開されていません（下書き、または停止中）」まで
 - **実績を取得していないのに「実行された記録はない」「実績は無い」と書かない**。取得していなければ「実績は確認していません」と書く
 - **上の2点はレポートの「見た範囲」にもそのまま適用する**。構造だけ見たときは「構造だけを見たレビューです。実績は確認していません」と書き、「実績がない」とは書かない
-- **ユーザー向けのステップ番号は workflow-builder の SKILL.md §5 のフロー図の数え方に合わせる**（トリガーを①とし、アクション・待機・分岐を②以降に番号付け）。見本 `examples/structure-review-report.md` も同じ数え方。トリガーとアクションが JSON 上は同じステージに入っている構成でも、利用者には別の番号で見せる。番号だけに頼らず、必ず中身（「◯日待機のあとのLINE配信」）を併記する（SKILL.md 提示規約4）
+- **ユーザー向けのステップ番号は SKILL.md 提示規約 5 のフロー図の数え方に合わせる**（トリガーを①とし、アクション・待機・分岐を②以降に番号付け）。見本 `examples/structure-review-report.md` も同じ数え方。トリガーとアクションが JSON 上は同じステージに入っている構成でも、利用者には別の番号で見せる。番号だけに頼らず、必ず中身（「◯日待機のあとのLINE配信」）を併記する（SKILL.md 提示規約4）
 - **`CONTACT_TAG_ADDED` は新規付与のときだけ発火する**。既に付いている人への付け直しは反応しないが、**いったん外してから付け直せば新規付与として発火する**。「外して付けても反応しない」とは書かない（S-7 の自己ループもこの仕様が前提）
 
 ### バージョン（スナップショット）ごとの実績【最重要】
@@ -98,6 +98,7 @@
 | `INFLOW_ACTION_CONVERTED` | `inflowActionConvertedTrigger` | `name`（流入経路名） |
 | `MARKETING_LEAD_BENEFIT_RECEIVED` | `marketingLeadBenefitReceivedTrigger` | `title` |
 | `LINE_KEYWORD_RESPONSE_MATCHED` | `lineKeywordResponseMatchedTrigger` | `name`（キーワード応答の設定名。**公開時点の名前**を保存したもの＝公開後に管理画面で名前を変えていれば食い違う。公開した時点で保存され、下書き側のトリガーは ID しか持たない）。現在の設定名・キーワード等は `getCreatorLineKeywordResponse` で取れるので、**公開時点の名前との食い違い**（公開後に改名）だけ実績側と見比べて分かる |
+| `CALENDAR_BOOKING_CONFIRMED` | `calendarBookingConfirmedTrigger` | `name`（予約メニュー名）, `bookingStartAt`（対象にする予約の開始日時。`null` なら全日程） |
 | `SCHEDULED_PROCESSING` | `scheduledProcessingTrigger` | 表示名なし。`targetType` と `scheduleRules`（発火スケジュール） |
 | `INSTALLMENT_PAYMENT_FAILED` / `SUBSCRIPTION_PAYMENT_FAILED` | なし | — |
 

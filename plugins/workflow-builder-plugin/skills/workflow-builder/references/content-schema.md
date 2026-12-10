@@ -42,7 +42,7 @@ ARCHIVED  : アーカイブ済（事実上の廃止）
 
 | 層 | 見るもの | 弾かれるタイミング |
 |---|---|---|
-| **構文解析**（字句解析を含む） | ワークフロー単体の JSON 構造、または同一テナント内の設定状態だけから、**対象者が誰であっても一律に**判定できるもの。①フィールド型・enum 値・「対応する 1 サブフィールドだけ実オブジェクト、残りは `null`」の規律・ID の型・`messages[]` の形（本ファイル「trigger の構造」〜「ID の型一覧」）②木の整形性＝WAIT_TIME 終端禁止・両 branch 空禁止・CONDITION はそれを含む stages 配列（トップレベル／branch 内とも）の最後の要素であること＝合流構成の禁止（[best-practices.md](best-practices.md) の「ノード接続ルール」）③参照整合性＝参照先の実在、流入経路・LINEキーワード応答・リッチメニューが属する LINE 公式アカウントとワークフローの一致、`urlActions[].url` と本文 URL の一致、`urlActions` と `isTrackingEnabled` の組み合わせ、`messages` 空配列（本ファイル「TEXT の `urlActions`」「INACTIVE 状態の PATCH 検証」＋ best-practices「トリガー × アクションの相性」「メッセージ内容の参照整合性」）④埋め込み変数の使用可否（「埋め込み変数」対応表。使えるかどうかは trigger × action の組み合わせだけで決まる）⑤同一ワークフロー内の順序矛盾（タグ付与前にそのタグで判定している構成は、判定時点でタグが必ず未付与なので構造上100%falseになる） | ①と③の一部（PATCH 時の参照 ID 実在検証・公開時の流入経路・LINEキーワード応答のチャンネル一致）、および②の CONDITION 後続ステージ禁止（合流構成）は API が 400 で弾く。それ以外は API は弾かず、実行時に**対象者を選ばず一律に**失敗する（`urlActions` + `isTrackingEnabled: false`）か、エラーにならず一律に意図と異なる動作になる（両 branch 空・順序矛盾・URL 不一致・埋め込み変数の空文字）。弾かれなくても対象者非依存なので構文側 |
+| **構文解析**（字句解析を含む） | ワークフロー単体の JSON 構造、または同一テナント内の設定状態だけから、**対象者が誰であっても一律に**判定できるもの。①フィールド型・enum 値・「対応する 1 サブフィールドだけ実オブジェクト、残りは `null`」の規律・ID の型・`messages[]` の形（本ファイル「trigger の構造」〜「ID の型一覧」）②木の整形性＝WAIT_TIME 終端禁止・両 branch 空禁止（[best-practices.md](best-practices.md) の「ノード接続ルール」）③参照整合性＝参照先の実在、流入経路・LINEキーワード応答・リッチメニューが属する LINE 公式アカウントとワークフローの一致、`urlActions[].url` と本文 URL の一致、`urlActions` と `isTrackingEnabled` の組み合わせ、`messages` 空配列（本ファイル「TEXT の `urlActions`」「INACTIVE 状態の PATCH 検証」＋ best-practices「トリガー × アクションの相性」「メッセージ内容の参照整合性」）④埋め込み変数の使用可否（「埋め込み変数」対応表。使えるかどうかは trigger × action の組み合わせだけで決まる）⑤同一ワークフロー内の順序矛盾（タグ付与前にそのタグで判定している構成は、判定時点でタグが必ず未付与なので構造上100%falseになる） | ①と③の一部（PATCH 時の参照 ID 実在検証・公開時の流入経路・LINEキーワード応答のチャンネル一致）は API が 400 で弾く。それ以外は API は弾かず、実行時に**対象者を選ばず一律に**失敗する（`urlActions` + `isTrackingEnabled: false`）か、エラーにならず一律に意図と異なる動作になる（両 branch 空・順序矛盾・URL 不一致・埋め込み変数の空文字）。弾かれなくても対象者非依存なので構文側 |
 | **意味解析** | 個々の対象者の属性・その時点の状態で**結果が変わる**もの。①トリガーが供給する識別子と action / condition が要求する識別子の適合＝コンタクト↔MOSH ID の紐付け有無（後述「コンテキスト適合表」の △）②`SEND_EMAIL` の宛先＝メールアドレス保有（同表 ※4）③LINE 系ステップの対象＝該当 LINE 公式アカウントの友だち状態・ブロック（同表 ※5）④**テナント横断の充足性**＝①の紐付けが成立する入口（トラッキング有効 URL の配信）がテナント内の他ワークフロー・一斉配信に存在するか、`CONDITION` の一時点判定では拾えない「直後・いつでも」の意図を担う専用トリガーのワークフローが存在するか（「CONDITION は一時点の判定」節） | **保存・公開では弾かれない**。対象者ごとに成否が分かれ、失敗した対象者は `FAILED`（後続ステップも打ち切り）になる。構造だけでは「失敗しうる」までしか言えず、対象者の状態（紐付け・メール保有・友だち状態）をユーザーに確認して初めて判定できる。④はワークフロー単体では判定できず、テナント内の他のワークフロー・一斉配信を横断して裏取りする（具体的な調べ方は [best-practices.md](best-practices.md) の「単一ワークフローで閉じない要件」参照） |
 
 > **確認済みの事実**: API スキーマは `triggerType` と `actionType` を独立した enum として持ち、trigger 種別によって置ける action 種別を**構造的には制限していない**（両者を突き合わせる相互制約のバリデーションは無い）。公開時の相互チェックも「LINE 関連の trigger / action があるならワークフローに `creatorLineChannelId` が必須」「流入経路が属する LINE 公式アカウントとワークフローの `creatorLineChannelId` が一致」「LINEキーワード応答が属する LINE 公式アカウントとワークフローの `creatorLineChannelId` が一致」の 3 点だけ。したがってトリガー × ステップの組み合わせはどれもスキーマを通り、動くかどうかは対象者の紐付け状態に依存する＝**意味解析**の領域。「コンテキスト適合表」で判定する。
@@ -62,11 +62,12 @@ ARCHIVED  : アーカイブ済（事実上の廃止）
 | `INSTALLMENT_PAYMENT_FAILED` | なし（サブフィールド不要） | 詳細フィールドは不要。同一分割回の決済リトライ失敗では再発火しない |
 | `SUBSCRIPTION_PAYMENT_FAILED` | なし（サブフィールド不要） | 詳細フィールドは不要。初回失敗のみ発火し、同一請求期間内の決済リトライ失敗では再発火しない |
 | `LINE_KEYWORD_RESPONSE_MATCHED` | `lineKeywordResponseMatched` | `{ lineKeywordResponseId: number }`。LINEキーワード応答（LINE 公式アカウントに属する。ボディ最上位の `creatorLineChannelId` を一致させないと公開時に 400）。発火条件: 友だちが送った**テキストメッセージ（ユーザー発信のテキストのみ。再送は無視）の全文が、同じ `creatorLineChannelId` のキーワードと完全一致**（大文字小文字は区別。全角/半角などの正規化の有無は未確認）し、かつキーワード応答が**稼働中（`active`）**のとき。キーワード応答の反応頻度が「初回のみ」（`once`）なら同じ友だちには初回一致の1回だけ、「毎回」（`everyTime`）なら**一致のたびに**ワークフローが起動する（ワークフロー側に重複抑止は無い）。キーワード応答の応答メッセージの ON/OFF に関係なく起動する。対象者は送信したコンタクト（コンタクト ID のみ） |
+| `CALENDAR_BOOKING_CONFIRMED` | `calendarBookingConfirmed` | `{ calendarBookingItemId: string, bookingStartAt: string\|null }`。予約の申し込みで開始する。`calendarBookingItemId` は予約メニューの ID（数値の文字列）。`bookingStartAt` は対象にする予約の開始日時（`+09:00` 付き）で、その日時に始まる予約の申し込みだけで開始する。`null` なら全日程が対象。開始条件の絞り込み（`triggerFilter`）は設定できない |
 | `SCHEDULED_PROCESSING` | `scheduledProcessing` | `{ targetType: "contactLine"\|"guest"\|"all", scheduleRules: ScheduleRule[] }`。**出来事ではなく日時で発火する唯一のトリガー**で、発火時点の母集団（`targetType` で決まる）を丸ごと対象にする。`targetType` が `contactLine` / `all` の場合はワークフロー最上位の `creatorLineChannelId` が必須。詳細は後述「SCHEDULED_PROCESSING: `scheduledProcessing`」 |
 
-### trigger テンプレート（必ず9フィールド全部指定）
+### trigger テンプレート（必ず10フィールド全部指定）
 
-`ScenarioTrigger` 型のサブフィールドは `triggerType` + `triggerFilter` + 7つ。**`triggerFilter`（開始条件の絞り込み）はキーの省略が不可**で、新しく作るときは `null`。`getCreatorScenario` で読んだ値はそのまま残す。ただし読んだ `triggerFilter` が `null` でないまま triggerType（`SCHEDULED_PROCESSING` は `targetType`）を変えると、絞り込みに対応しない開始条件では 400「この開始条件には絞り込みを設定できません。」（`SCHEDULED_PROCESSING` で `targetType` を `contactLine` 以外にした場合は「スケジュール設定開始条件の絞り込みはLINEコンタクト向けのときだけ設定できます。」）になる。このときは、管理画面で付けた開始条件の絞り込みが外れることをユーザーに伝え、了承を得てから `null` にする。`lineChannelContactRegisteredTrigger` は型定義に存在しないため指定禁止。
+`ScenarioTrigger` 型のサブフィールドは `triggerType` + `triggerFilter` + 8つ。**`triggerFilter`（開始条件の絞り込み）はキーの省略が不可**で、新しく作るときは `null`。`getCreatorScenario` で読んだ値はそのまま残す。ただし読んだ `triggerFilter` が `null` でないまま triggerType（`SCHEDULED_PROCESSING` は `targetType`）を変えると、絞り込みに対応しない開始条件では 400「この開始条件には絞り込みを設定できません。」（`SCHEDULED_PROCESSING` で `targetType` を `contactLine` 以外にした場合は「スケジュール設定開始条件の絞り込みはLINEコンタクト向けのときだけ設定できます。」）になる。このときは、管理画面で付けた開始条件の絞り込みが外れることをユーザーに伝え、了承を得てから `null` にする。`lineChannelContactRegisteredTrigger` は型定義に存在しないため指定禁止。
 
 ```json
 {
@@ -78,13 +79,14 @@ ARCHIVED  : アーカイブ済（事実上の廃止）
   "contactTagAdded": { "contactTagId": 1 },
   "inflowActionConverted": null,
   "scheduledProcessing": null,
-  "lineKeywordResponseMatched": null
+  "lineKeywordResponseMatched": null,
+  "calendarBookingConfirmed": null
 }
 ```
 
-⚠️ **`scheduledProcessing` / `lineKeywordResponseMatched` はキーの省略が不可**（他のサブフィールドと同じく `required`）。使わないトリガーでも `null` を明示しないと `patchCreatorScenario` が 400 で弾く。
+⚠️ **`scheduledProcessing` / `lineKeywordResponseMatched` / `calendarBookingConfirmed` はキーの省略が不可**（他のサブフィールドと同じく `required`）。使わないトリガーでも `null` を明示しないと `patchCreatorScenario` が 400 で弾く。
 
-`LINE_KEYWORD_RESPONSE_MATCHED` は `lineKeywordResponseMatched: { "lineKeywordResponseId": <line_keyword_response_id> }` だけを実オブジェクトにし、残り6つと `triggerFilter` を `null` にする（形は上の `CONTACT_TAG_ADDED` と同じ要領）。
+`LINE_KEYWORD_RESPONSE_MATCHED` は `lineKeywordResponseMatched: { "lineKeywordResponseId": <line_keyword_response_id> }` だけを実オブジェクトにし、残り7つと `triggerFilter` を `null` にする（形は上の `CONTACT_TAG_ADDED` と同じ要領）。
 
 `LINE_CHANNEL_CONTACT_REGISTERED` の場合はサブフィールドが全て `null`。LINE公式アカウントはボディ最上位の `creatorLineChannelId` で指定する:
 
@@ -98,7 +100,8 @@ ARCHIVED  : アーカイブ済（事実上の廃止）
   "contactTagAdded": null,
   "inflowActionConverted": null,
   "scheduledProcessing": null,
-  "lineKeywordResponseMatched": null
+  "lineKeywordResponseMatched": null,
+  "calendarBookingConfirmed": null
 }
 ```
 
@@ -131,7 +134,8 @@ ARCHIVED  : アーカイブ済（事実上の廃止）
       }
     ]
   },
-  "lineKeywordResponseMatched": null
+  "lineKeywordResponseMatched": null,
+  "calendarBookingConfirmed": null
 }
 ```
 
