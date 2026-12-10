@@ -11,7 +11,7 @@ LPビルダーで使用する MOSH MCP ツールのパラメータ詳細。ツ�
 | `getCreatorProducts` / `getCreatorProduct` | 商品名・説明・価格・商品画像（ヒアリングの確認・画像） |
 | `getCreatorProductPlans` | プランの価格・期間（ゴール C/D の判定材料） |
 | `getCreatorLandingPages` / `getCreatorLandingPage` | 既存 LP のトーン・実績表現・使用画像 |
-| `getCreatorMaterials` / `getCreatorMaterialImage` | 素材ライブラリの画像（公開 URL を取得して `image.src` に使う） |
+| `getCreatorMaterials` / `getCreatorMaterialImage` / `getCreatorMaterialContentLinks` | 素材ライブラリの画像。`src`・背景画像には**画像の共有URL**を使う（下の「素材ライブラリの画像を使うとき」） |
 
 ## 一覧取得
 
@@ -114,6 +114,21 @@ pathParams: { id, elementId }
 - `elementId`・位置の ID は、`getCreatorLandingPage` で取得した content から取る。`element` は `content.elements` の要素と同じ形で、文字列の `id` と `type` を持つ
 - `elementId` と、送る `element`（残す子孫も含む）の id に使えるのは英数字・ハイフン・アンダースコアだけ（`section-plan.md` の規約の ID は満たす）。それ以外を含むとエラーになり、保存されない。既存の要素の id がこの文字に合わず要素単位で送れないときは、id を変えずに、取得した content を書き換えて全量保存する
 - 「要素が見つからない」「追加する位置が見つからない」と返ったら、取得し直して ID を確かめる。「ID が重なっている」と返ったら、新しい要素の id を変えて送り直す。「LP 全体を送って更新してください」と返ったら、取得し直した content を書き換えて全量保存する
+
+## 素材ライブラリの画像を使うとき
+
+素材ライブラリ（ファイル共有）の画像を `image` の `src`・背景画像（`attributes.background.image`）に使うときは、**画像の共有URL**を使う。
+
+1. `getCreatorMaterials` で使う画像の素材 ID を確かめる
+2. `getCreatorMaterialContentLinks`（`pathParams: { id: <素材ID> }`）で、`expiresAt` が `null` のリンクの `slug` を取る。期限付きのリンクは使わない
+3. `expiresAt` が `null` のリンクが無ければ、`postCreatorMaterialContentLink`（`pathParams: { id: <素材ID> }`）で1本発行する（発行したリンクは期限なし）。書き込みなので、先にユーザーの承認を取る
+4. `<接続先の環境のホスト>/materials/<slug>` を組み立てて設定する。ホストは本番なら `https://mosh.jp`。接続先が分からなければユーザーに確認し、推測しない。`slug` を推測・創作しない
+
+画像の共有URLは画面ではなく画像そのものを返すため、`src` に使える。
+
+- **`getCreatorMaterials` の `thumbnailUrl` と `getCreatorMaterialImage` の `imageUrl` は使わない（ツールの説明に「公開 URL」とあっても）。** どちらも発行から1時間で切れる署名付きURL（`X-Amz-` を含む）で、公開した LP の画像が1時間ほどで表示されなくなる
+- **LP に使った素材と共有リンクは削除しない。** 削除すると共有URLが止まり、LP の画像も表示されなくなる。ユーザーにもそう伝える
+- 既存の LP に `X-Amz-` を含む画像URLが入っていたら、`?` より前の部分を `getCreatorMaterials` の `thumbnailUrl` の `?` より前と照合して素材を特定し（`totalCount` まで `offset` でページを送って全件見る）、その素材の共有URLに置き換える。見つからなければユーザーに画像を確認する
 
 ## 画像・動画のアップロード（MCP対応済み）
 
