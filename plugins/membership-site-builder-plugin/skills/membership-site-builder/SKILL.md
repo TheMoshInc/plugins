@@ -34,8 +34,8 @@ MCP ツール（`*MembershipSite*` 系。以下ツール名は OpenAPI の opera
 | 参照 ID | MCP で取得できるか | 取得経路 |
 |---|---|---|
 | 会員サイトの `id` | ✅ | `getCreatorMembershipSites` |
-| フォルダの `folderId` | ✅ | `getCreatorMembershipSiteFolders` |
-| コンテンツの `contentId` | ✅ | `getCreatorMembershipSiteFolders`（各フォルダの `contents` に入っている） |
+| フォルダの ID（`folderIds` に入れる） | ✅ | `getCreatorMembershipSiteFolders` |
+| コンテンツの `contentId` | ✅ | `getCreatorMembershipSiteFolders`（各フォルダの `contents` に入っている。同じ `id` が複数のフォルダに出たら同じコンテンツ） |
 | タグの `tagId` | ✅ | `getCreatorMembershipSiteTags` |
 | 動画・音声の `assetIds` | ✅（新規分のみ） | `postCreatorMembershipSiteAssets` で発行した `assetId`（手順は [references/media-upload.md](references/media-upload.md)）。既存アセットを一覧するツールは無く、既存コンテンツの値は `getCreatorMembershipSiteContent` で読んだときだけ分かる |
 | サムネイルの `thumbnailAssetId`（コンテンツ・フォルダ） | ✅（新規分のみ） | `postCreatorMembershipSiteImageAssets` で登録した `assetId`（手順は [references/media-upload.md](references/media-upload.md) の「サムネイル画像」）。付けないなら `null`。既存コンテンツの値は `getCreatorMembershipSiteContent` で読んだときだけ分かる（フォルダは `getCreatorMembershipSiteFolders` の各フォルダの `thumbnailAssetId`） |
@@ -47,7 +47,7 @@ MCP ツール（`*MembershipSite*` 系。以下ツール名は OpenAPI の opera
 
 - 会員サイトを新しく作りたいとき、サイトの設定（名前・公開状態・テーマカラー・コンテンツ一覧のサムネイル表示等）を変えたいとき
 - フォルダを作る・名前や表示形式を変える・公開状態を切り替える・削除するとき
-- コンテンツ（動画・記事・音声）を作る・書き換える・別のフォルダへ移す・複製する・削除するとき
+- コンテンツ（動画・記事・音声）を作る・書き換える・フォルダに入れる／外す／移す・複製する・削除するとき
 - 手元の動画・音声ファイルを会員サイトにアップロードしてコンテンツにしたい・差し替えたいとき
 - 手元の画像をコンテンツ・フォルダのサムネイル、サイトのヘッダーロゴ・ホーム画面アイコンにしたい・差し替えたいとき
 - 本文を見出し・太字・文字色・中央揃え・箇条書き・表・リンク・Vimeo 埋め込みで整えたいとき
@@ -103,7 +103,7 @@ MCP ツール（`*MembershipSite*` 系。以下ツール名は OpenAPI の opera
 2. `postCreatorMembershipSiteFolders`（フォルダ名・表示形式・公開状態・`thumbnailAssetId` の 4 項目すべて必須。サムネイルを付けないなら `thumbnailAssetId: null`）
 3. タグを使うなら先に `getCreatorMembershipSiteTags` で既存を確認し、無いものだけ `postCreatorMembershipSiteTags` で作る
 4. 動画・音声なら、先に [references/media-upload.md](references/media-upload.md) の手順で本体を上げ、`assetId` を用意する。サムネイル画像を付けるなら、同じファイルの「サムネイル画像」の手順で画像の `assetId` も用意する
-5. `postCreatorMembershipSiteContents`（[references/content-schema.md](references/content-schema.md) の全項目を埋める。記事の最小例は [examples/article-content-draft.json](examples/article-content-draft.json)。例の `folderId` はダミー値なので、取得した値に置き換えてから送る）
+5. `postCreatorMembershipSiteContents`（[references/content-schema.md](references/content-schema.md) の全項目を埋める。記事の最小例は [examples/article-content-draft.json](examples/article-content-draft.json)。例の `folderIds` はダミー値なので、取得した値に置き換えてから送る）。**フォルダは 1 つでも `folderIds: [フォルダの ID]` の配列で渡す。** ツールの入力に並んでいる `folderId`（単数）は非推奨で、使わない
 
 似たコンテンツを増やすときは、一から組み立てるより `postCreatorMembershipSiteContentDuplicate` が早い。複製で引き継がれる設定・外れる設定は [references/mcp-tools.md](references/mcp-tools.md) の `postCreatorMembershipSiteContentDuplicate` が正。実行後はタイトルが変わることと非公開で作られることを伝える。
 
@@ -270,7 +270,7 @@ MCP ツール（`*MembershipSite*` 系。以下ツール名は OpenAPI の opera
 | [references/media-upload.md](references/media-upload.md) | 動画・音声のアップロード手順（発行 → PUT → READY 待ち → 紐付け）と、サムネイル画像・ヘッダーロゴ・ホーム画面アイコンの登録手順 | 動画・音声の本体や画像を上げる・差し替えるとき |
 | [references/rich-body.md](references/rich-body.md) | 本文を装飾付きで書くための Tiptap JSON の書き方と使える要素 | 本文を書く・直すとき |
 | [references/best-practices.md](references/best-practices.md) | サイト構成の組み立て方とセルフレビューチェックリスト | サイトを一から組むとき、レビュー（Workflow 5）のとき |
-| [examples/article-content-draft.json](examples/article-content-draft.json) | 記事コンテンツ作成の最小の送信内容（`folderId` はダミー。取得した値に置き換える） | 記事を作るとき |
-| [examples/article-rich-body.json](examples/article-rich-body.json) | 見出し・太字・箇条書き・リンク・Vimeo 埋め込み付きの記事の送信内容（`folderId` はダミー） | 装飾付きの本文を書くとき |
+| [examples/article-content-draft.json](examples/article-content-draft.json) | 記事コンテンツ作成の最小の送信内容（`folderIds` はダミー。取得した値に置き換える） | 記事を作るとき |
+| [examples/article-rich-body.json](examples/article-rich-body.json) | 見出し・太字・箇条書き・リンク・Vimeo 埋め込み付きの記事の送信内容（`folderIds` はダミー） | 装飾付きの本文を書くとき |
 | [examples/user-facing-replies.md](examples/user-facing-replies.md) | ユーザーへの返答で ID・項目名を出してしまう NG 例と OK 例、送る前の確認 | ユーザーに返答するたび |
 | [examples/video-upload-trace.md](examples/video-upload-trace.md) | 動画 1 本を上げてレッスンにする完全トレース | 動画・音声コンテンツを初めて作るとき |

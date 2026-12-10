@@ -57,7 +57,7 @@ AI 要約・目次は指示が無いので作る（[media-upload.md](../referenc
 {
   "pathParams": { "id": 12 },
   "bodyParams": {
-    "folderId": 345,
+    "folderIds": [345],
     "contentType": "video",
     "title": "第1回 はじめに",
     "body": "",

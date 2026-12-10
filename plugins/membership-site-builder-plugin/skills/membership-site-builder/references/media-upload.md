@@ -16,7 +16,7 @@ MCP が発行するのはアップロード先の URL まで。ファイル本�
 ## 動画・音声の手順
 
 1. **聞くこと**: ファイルの置き場所、字幕を自動で作るか。AI 要約・目次（チャプター）は発行時にしか指定できず、**指示が無ければ作る（`isGenerateAiSummary: true`）**。要らないと言われたときだけ `false`。AI に作らせるときは概要・チャプターを聞かない（空で作ったときだけ生成結果が入る。手順 7）。ユーザーが自分で書きたいと言ったら、AI 要約を作らない（`false`）か、生成が終わってから書き足すかを確認する
-2. **ID をそろえる**: `getCreatorMembershipSites` でサイトの `id`、`getCreatorMembershipSiteFolders` で `folderId`
+2. **ID をそろえる**: `getCreatorMembershipSites` でサイトの `id`、`getCreatorMembershipSiteFolders` でフォルダの ID（`folderIds` に入れる）
 3. **サイズを測る**: `stat -f%z "<ファイル>"`（macOS）/ `stat -c%s "<ファイル>"`（Linux）。上限は動画 20GB・音声 500MB
 4. **発行**: `postCreatorMembershipSiteAssets` に `assetType`・`fileSizeBytes`・`isGenerateSubtitles`・`isGenerateAiSummary` を渡し、`uploadUrl`・`assetId` を受け取る
 5. **PUT**: 発行から 1 時間以内に送り切る。ファイル全体を 1 回で PUT する（分割は不要）

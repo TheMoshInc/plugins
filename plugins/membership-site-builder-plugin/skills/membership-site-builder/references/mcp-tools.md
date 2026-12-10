@@ -144,7 +144,7 @@ pathParams: { id, folderId }
 bodyParams: { name?, displayType?, isPublished?, thumbnailAssetId? }
 ```
 
-送った項目だけが変わる。`thumbnailAssetId` は作成と同じ値を使い、外すなら `null`。表示形式をリスト以外に変えてもサムネイルは残る（会員には見えなくなる）。1 項目も送らないと弾かれる。`isPublished` を `false` にすると中のコンテンツは会員から見えなくなる（コンテンツ自体の公開状態は変わらない）。
+送った項目だけが変わる。`thumbnailAssetId` は作成と同じ値を使い、外すなら `null`。表示形式をリスト以外に変えてもサムネイルは残る（会員には見えなくなる）。1 項目も送らないと弾かれる。`isPublished` を `false` にすると中のコンテンツは会員から見えなくなる（コンテンツ自体の公開状態は変わらない。公開中の別のフォルダにも入っているコンテンツは、そちらからは見え続ける）。
 
 ### `deleteCreatorMembershipSiteFolder` — フォルダを削除
 
@@ -152,7 +152,9 @@ bodyParams: { name?, displayType?, isPublished?, thumbnailAssetId? }
 pathParams: { id, folderId }
 ```
 
-復元できない。**中のコンテンツもまとめて消える。** 中身の有無は確認されないため、空でないフォルダでもそのまま消える。残ったフォルダの並び順は詰め直されない。
+復元できない。**このフォルダにだけ入っているコンテンツはまとめて消える。** 他のフォルダにも入っているコンテンツは、このフォルダから外れるだけで残る。中身の有無は確認されないため、空でないフォルダでもそのまま消える。残ったフォルダの並び順は詰め直されない。
+
+削除の前に `getCreatorMembershipSiteFolders` を読み、このフォルダの `contents` を他のフォルダの `contents`（同じ `id` は同じコンテンツ）と照らして、「消えるコンテンツ」と「外れるだけのコンテンツ」の件数を分ける。フォルダ名と、消えるコンテンツのタイトル・公開状態を添えて提示し、承認を得てから実行する。
 
 削除したフォルダは、そのフォルダを閲覧対象にしていた会員の閲覧権限からも外れる。そのフォルダだけを閲覧対象にしていた権限では対象が 0 件になり、購入済みの会員はサイトには入れるがコンテンツが 1 件も見えなくなる。フォルダを作り直しても、今後追加されるフォルダを自動で閲覧可にする設定が OFF の権限には戻らず、管理画面で付け直しが要る（MCP に閲覧権限を変えるツールは無い）。
 
@@ -219,20 +221,24 @@ pathParams: { id }
 bodyParams: 全項目必須（省略できる項目を含む内訳は content-schema.md の表）
 ```
 
-`folderId` は `getCreatorMembershipSiteFolders`、`tagIds` は `getCreatorMembershipSiteTags` で先に取得する。レスポンスは `{ id }`。フォルダ内の末尾に追加される。
+`folderIds` は `getCreatorMembershipSiteFolders`、`tagIds` は `getCreatorMembershipSiteTags` で先に取得する。複数のフォルダに入れるなら `folderIds` に並べる（非推奨の `folderId` は使わない。両方送ると弾かれる）。レスポンスは `{ id }`。それぞれのフォルダの末尾に追加される。
 
 ### `patchCreatorMembershipSiteContent` — コンテンツを更新
 
 ```
 pathParams: { id, contentId }
-bodyParams: { folderId?, title?, body?, description?, chapters?, thumbnailAssetId?, assetIds?, isPublished?, isNotifyOnPublish?, isCommentEnabled?, isCompletionButtonVisible?, scheduledPublishAt?, scheduledUnpublishAt?, visibleAfterPurchaseDays?, visibleAfterPurchaseHours?, visibleAfterPurchaseMinutes?, unpublishAfterPurchaseDays?, tagIds? }
+bodyParams: { folderIds?, title?, body?, description?, chapters?, thumbnailAssetId?, assetIds?, isPublished?, isNotifyOnPublish?, isCommentEnabled?, isCompletionButtonVisible?, scheduledPublishAt?, scheduledUnpublishAt?, visibleAfterPurchaseDays?, visibleAfterPurchaseHours?, visibleAfterPurchaseMinutes?, unpublishAfterPurchaseDays?, tagIds? }
 ```
 
 送った項目だけが変わる。`unpublishAfterPurchaseDays` は原則送らない（例外は SKILL.md 必須ルール G）。1 項目も送らないと弾かれる。各項目の型・上限は作成と同じ（[content-schema.md](content-schema.md)）。
 
 - `chapters` / `assetIds` / `tagIds` は**配列ごと置き換わる**。現在値を読んでから全体を送る
 - `contentType` は変更できない。種類を変えるなら作り直す
-- `folderId` を送ると別のフォルダへ移せる。同じ会員サイト内のフォルダを指定する
+- `folderIds` は所属フォルダを**その集合に置き換える**。同じ会員サイト内のフォルダを指定する。先に `getCreatorMembershipSiteContent` で今の `folderIds` を読み、そこから組み立てる
+  - フォルダに足す: 今の `folderIds` に足して送る（足したフォルダだけを送ると、元のフォルダから外れる）。足したフォルダでは末尾に入り、残したフォルダの中の並びは変わらない
+  - 1 つのフォルダから外す: そのフォルダを除いて送る。最後の 1 つは外せない（コンテンツはフォルダ無しには置けない）。全部のフォルダから消したいなら削除になる
+  - 別のフォルダへ移す: 移し先だけを送る
+  - 非推奨の `folderId` は使わない。2 つ以上のフォルダに入っているコンテンツに送ると 422 になる
 - `scheduledPublishAt` と `visibleAfterPurchaseDays`、`scheduledUnpublishAt` と `unpublishAfterPurchaseDays` の排他は、送らなかった項目に既存の値を当てはめてから判定される
 - `thumbnailAssetId`: `postCreatorMembershipSiteImageAssets` で登録した画像の `assetId`。外すなら `null`。動画・音声の `assetId`、存在しない ID、他のクリエイターのアセットは弾かれる
 
@@ -242,7 +248,7 @@ bodyParams: { folderId?, title?, body?, description?, chapters?, thumbnailAssetI
 pathParams: { id, contentId }
 ```
 
-復元できない。会員の視聴進捗・ブックマーク・コメントも一緒に消え、予約していた公開通知も送られなくなる。タグ・動画・画像との結びつきは外れるが、タグそのものとアップロード済みの動画・画像は残る。
+復元できない。入っているすべてのフォルダから消える。1 つのフォルダから外すだけなら、削除ではなく `patchCreatorMembershipSiteContent` の `folderIds` からそのフォルダを除いて送る。会員の視聴進捗・ブックマーク・コメントも一緒に消え、予約していた公開通知も送られなくなる。タグ・動画・画像との結びつきは外れるが、タグそのものとアップロード済みの動画・画像は残る。
 
 ### `postCreatorMembershipSiteContentDuplicate` — コンテンツを複製
 
@@ -256,7 +262,7 @@ pathParams: { id, contentId }
 - 必ず非公開で作られる
 - 本文・概要・チャプター・タグ・動画や画像との結びつき・サムネイル・コメントの受け付け（ツールの説明とは異なり引き継がれる）・閲覧完了ボタンの表示は引き継がれる
 - 予約公開・予約非公開・購入後◯日で公開（時刻を含む）・公開時の通知（`isNotifyOnPublish`）の設定は引き継がれない（通知は必ず OFF になる）
-- 複製先は元と同じフォルダで、別のフォルダは指定できない
+- 複製先は、元が入っているすべてのフォルダの末尾。別のフォルダは指定できない
 
 レスポンスは複製後の `{ id }`。実行後は、タイトルが変わることと非公開で作られることをユーザーに伝える。
 

@@ -7,7 +7,7 @@
 | 使う ID | 確認手順 | 見つからないとき |
 |---|---|---|
 | 会員サイトの `id` | `getCreatorMembershipSites` でサイト名から特定する | 候補を挙げて選んでもらう。名前が近いだけで決めない |
-| `folderId` | `getCreatorMembershipSiteFolders` でフォルダ名から特定する | 先にフォルダを作る（コンテンツはフォルダ無しには置けない） |
+| `folderIds` | `getCreatorMembershipSiteFolders` でフォルダ名から特定する | 先にフォルダを作る（コンテンツはフォルダ無しには置けない） |
 | `contentId` | `getCreatorMembershipSiteFolders` の `contents[].title` から特定する | 同名のコンテンツが複数あるときは、フォルダ名と公開状態を添えて選んでもらう |
 | `tagIds` | `getCreatorMembershipSiteTags` でタグ名から特定する | 無いものだけ `postCreatorMembershipSiteTags` で作る |
 | `assetIds` | [media-upload.md](media-upload.md) の手順で発行する | 既存アセットは一覧できない。既存コンテンツを更新するときは `getCreatorMembershipSiteContent` の値をそのまま使う |
@@ -57,7 +57,7 @@
 
 | # | 確認項目 |
 |---|---|
-| 1 | 使った `folderId` / `tagIds` を取得ツールの結果から取ったか（推測していないか） |
+| 1 | 使った `folderIds` / `tagIds` を取得ツールの結果から取ったか（推測していないか） |
 | 2 | サイト設定の更新で、全項目を直前に読んだ値で埋めたか |
 | 3 | `isFixedViewingOrder` を、ユーザーの依頼なしに `false` へ変えていないか |
 | 4 | `chapters` / `assetIds` / `tagIds` を送るとき、現在値を含む配列全体にしたか |
