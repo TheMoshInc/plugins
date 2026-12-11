@@ -250,6 +250,26 @@ pathParams: { id }
 - `staticRenditions` に `name: "highest.mp4"` かつ `status: "ready"` の要素が現れるまで**10秒間隔**でポーリングする（`playbackId` が空文字の間は未完了）
 - `status` が `ERRORED` になったら `postCreatorLineMessageMuxAsset` からやり直す
 
+## LINE メッセージ用の画像（`VIDEO` の `previewMoshImageId`、`CAROUSEL`/`IMAGE_CAROUSEL`/`RICH_MESSAGE` の画像URL）
+
+**`postMeMediaUploadUrls`** — 画像のアップロード先 URL を発行
+
+```
+bodyParams: { name, type }
+```
+
+- `name` は拡張子つきのファイル名、`type` は `imageJpeg` / `imagePng`。**`isPrivate` は付けない**（省略で公開。非公開だと LINE が画像を取得できない）
+- 返り値: `{ moshMediaId, uploadUrl }`。`uploadUrl` は**発行から15分で失効**し、実体を Bash から PUT する（この PUT は MCP が代行しない）
+
+**`getMeMediaImage`** — 画像の処理状況を取得
+
+```
+pathParams: { moshMediaId }
+```
+
+- 返るのは `status`（`processing` / `ready` / `failed`）だけで、画像の URL は返らない。`ready` になってから使う
+- 手順と使い道は [content-schema.md](./content-schema.md) の「`previewMoshImageId` の取得方法」「`CAROUSEL`/`IMAGE_CAROUSEL`/`RICH_MESSAGE` の画像は MCP からアップロードできる」参照
+
 ## 更新
 
 **`patchCreatorScenario`** — ワークフローを更新

@@ -311,17 +311,19 @@ ImageCarouselItem の形（`postbackActions`・`urlExpiration` の仕様は Caro
 }
 ```
 
-**`CAROUSEL`（`imageUrl`）/ `IMAGE_CAROUSEL`（`image`）/ `RICH_MESSAGE`（`imageUrl`）の画像は MCP からアップロードできる（MCP対応済み）**: これらはスキーマ上 `format: uri` の単なる文字列で、`VIDEO` の `previewMoshImageId` のような特別な ID 紐付けは無い。ユーザーから渡された画像ファイルがある場合、次の手順で**ファイル共有の共有URL**を作り、それを `imageUrl`/`image` に設定する。
+**画像・動画を MCP から上げられるのは、シェル（Bash など）を実行できる環境だけ**: 下の `CAROUSEL`/`IMAGE_CAROUSEL`/`RICH_MESSAGE` の画像、`VIDEO` の動画とサムネイルは、MCP が発行した URL へファイル本体を `curl` で送る手順で、この送信は MCP が代行しない。最初に、手元のファイルを読めて、外部の URL へ送信できるシェルがあるかで分ける（シェルがあっても、ファイルが見えない・外へ送れない環境は「使えない」側）。分からなければ、`curl` の PUT が失敗した時点で「使えない」側に切り替える。
+
+- **シェルが使える（Claude Code・Codex など）**: 下の手順で上げる。上げる前に容量を測り（`wc -c < "<ファイルパス>"` など）、上限（画像 10MB、動画のサムネイル 1MB、動画 200MB）を超えていたら上げない。リッチメッセージの画像は縦横も測り（macOS は `sips -g pixelWidth -g pixelHeight "<ファイルパス>"`、それ以外は `file "<ファイルパス>"` の出力にある `W x H` か ImageMagick の `identify -format "%w %h" "<ファイルパス>"`）、縦横それぞれ 300〜1024px で、高さが幅の3倍以下であることを確かめる。どれでも測れないときは推測せず、ユーザーに縦横を確認する。測った値を `imageWidth` / `imageHeight` に入れる。条件を外れたときの縮小・切り抜き・形式変換はユーザーの意図を変えるので、どうするか確認してから行う
+- **シェルが使えない（Claude のデスクトップ・Web、ChatGPT など）**: 手元のファイルは MCP から上げられない。ただし、ユーザーが実在する公開の画像URLを持っている場合（`CAROUSEL`/`IMAGE_CAROUSEL`/`RICH_MESSAGE`）や、管理画面などで上げ済みの画像の ID を渡された場合（`previewMoshImageId`。下の手順3で `ready` を確かめる）は、MCP だけで設定できる。リッチメッセージに外部の URL を使うときは寸法を測れないので、`imageWidth` / `imageHeight` をユーザーに確認する。それ以外は、ワークフロー本体を MCP で作り、画像・動画のメッセージだけ MOSH の管理画面のワークフロー編集で足してもらう。そのワークフローの編集画面の URL（`<接続先の環境のホスト>/creator/scenarios/<ワークフローの id>/edit`。本番なら `https://mosh.jp/creator/scenarios/<id>/edit`。id は `postCreatorScenario` の返り値）を伝える。案内では条件を数値で伝える（画像は JPEG か PNG・10MB 以下、リッチメッセージの画像は縦横 300〜1024px・高さは幅の3倍まで、動画は mp4・200MB 以下、動画のサムネイルは JPEG か PNG・1MB 以下）。画像の URL・`moshMediaId`・`muxAssetId` を推測して入れない
+
+**`CAROUSEL`（`imageUrl`）/ `IMAGE_CAROUSEL`（`image`）/ `RICH_MESSAGE`（`imageUrl`）の画像は MCP からアップロードできる（MCP対応済み）**: これらはスキーマ上 `format: uri` の単なる文字列で、ID ではなく URL を入れる。ユーザーから渡された画像ファイルがある場合、`VIDEO` の `previewMoshImageId` と同じ手順で**公開の画像**として上げ、その画像の URL を組み立てて `imageUrl`/`image` に設定する。
 
 1. 画像は **JPEG か PNG** に限る（LINE が受け付ける形式。WebP・GIF はアップロードできても配信で使えない）
-2. `wc -c < "<ファイルパス>"` で実測したサイズを使い、`postCreatorMaterialImageUpload`（`fileName`・`mimeType`＝`image/jpeg`|`image/png`・`fileSizeBytes`＝実測値）で枠を発行し、`uploadUrl`（**発行から15分で失効**）へ `curl -sS -X PUT --fail-with-body -H "Content-Type: <mimeType>" --upload-file "<ファイルパス>" "<uploadUrl>"` で送る。続けて `postCreatorMaterialImage`（`title`・`moshMediaId`・`fileSizeBytes`＝同じ実測値）で登録する。変換が終わる前は 400 で弾かれるので、同じ値のまま5秒ほど待って登録だけを最大3回まで再試行する（枠の発行と PUT はやり直さない）
-3. 作成時に共有リンクが1本自動で発行されているので、`getCreatorMaterialContentLinks`（`pathParams: { id: materialId }`）で `expiresAt` が `null` のものの `slug` を取る（新しく発行しない）
-4. `<接続先の環境のホスト>/materials/<slug>` を組み立てて設定する。ホストは本番なら `https://mosh.jp`。接続先が分からなければユーザーに確認し、推測しない。`slug` を推測・創作しない
+2. 下の「`previewMoshImageId` の取得方法」の手順1〜3と同じ手順（`postMeMediaUploadUrls` は `isPrivate` を付けない → `uploadUrl` へ PUT → `getMeMediaImage` で `ready` を確かめる）で、`ready` になった `moshMediaId` を得る。ユーザーから `moshMediaId` を渡された場合も、手順3（`ready` の確認）から行う
+3. `<接続先の環境のホスト>/images/<moshMediaId>` を組み立てて設定する。ホストは本番なら `https://mosh.jp`。接続先が分からなければユーザーに確認し、推測しない。`moshMediaId` を推測・創作しない
 
-画像の共有URLは画面ではなく画像そのものを返すため、LINE の画像URLとして使える。
-
-- **`getCreatorMaterialImage` が返す `imageUrl`（画像本体URL）は使わない。** 発行から1時間で切れる署名付きURLで、時間をおいて配信するワークフローでは配信時に画像が表示されない
-- **作成した画像ファイルと共有リンクは削除しない。** 削除すると共有URLが止まり、そのメッセージの画像が表示されなくなる（ワークフローが稼働している間は残す）
+- **ファイル共有（`postCreatorMaterialImageUpload` / `postCreatorMaterialImage`）で上げた画像と、その共有URL（`/materials/<slug>`）は使わない。** 共有URLは画像そのものではなく閲覧用のページを返すため、LINE で画像として表示されない（ファイル共有の画像自体も非公開で、ID を流用しても使えない）
+- **`getCreatorMaterialImage` が返す `imageUrl`（画像本体URL）も使わない。** 発行から1時間で切れる署名付きURLで、時間をおいて配信するワークフローでは配信時に画像が表示されない
 
 ユーザーが既に実在する外部の画像URLを持っている場合は、`VIDEO`と異なりそのまま使ってよい（MOSHホスト画像である必要はない）。
 

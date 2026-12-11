@@ -1,7 +1,7 @@
 {
   "name": "workflow-builder-plugin",
   "description": "Adds workflow-builder and workflow-review skills for constructing and reviewing MOSH workflows",
-  "version": "0.5.5",
+  "version": "0.5.6",
   "author": {
     "name": "MOSH Inc.",
     "url": "https://mosh.jp"
