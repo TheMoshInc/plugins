@@ -4,14 +4,14 @@ LPビルダーで使用する MOSH MCP ツールのパラメータ詳細。ツ�
 
 ## 事前調査で使う参照系（LP 系以外）
 
-ヒアリングの仮埋め（Step 1）と画像の収穫で読む。いずれも読み取り専用。
+ヒアリングの仮埋め（Step 1）と画像の収穫で読む。`postMeMediaUploadUrls` だけは書き込み（下の「素材ライブラリの画像を使うとき」）で、それ以外は読み取り専用。
 
 | ツール | 用途 |
 |---|---|
 | `getCreatorProducts` / `getCreatorProduct` | 商品名・説明・価格・商品画像（ヒアリングの確認・画像） |
 | `getCreatorProductPlans` | プランの価格・期間（ゴール C/D の判定材料） |
 | `getCreatorLandingPages` / `getCreatorLandingPage` | 既存 LP のトーン・実績表現・使用画像 |
-| `getCreatorMaterials` / `getCreatorMaterialImage` / `getCreatorMaterialContentLinks` | 素材ライブラリの画像。`src`・背景画像には**画像の共有URL**を使う（下の「素材ライブラリの画像を使うとき」） |
+| `getCreatorMaterials` / `getCreatorMaterialImage` / `getCreatorMaterialContentLinks` / `postMeMediaUploadUrls` / `getMeMediaImage` | 素材ライブラリの画像。公開の画像として上げ直した URL を `src`・背景画像に使う（下の「素材ライブラリの画像を使うとき」）。共有URLは使わない |
 
 ## 一覧取得
 
@@ -117,18 +117,18 @@ pathParams: { id, elementId }
 
 ## 素材ライブラリの画像を使うとき
 
-素材ライブラリ（ファイル共有）の画像を `image` の `src`・背景画像（`attributes.background.image`）に使うときは、**画像の共有URL**を使う。
+素材ライブラリ（ファイル共有）の画像は非公開で、共有URL（`<ホスト>/materials/<slug>`）は画像ではなく閲覧用のページを返す。そのまま `image` の `src`・背景画像（`attributes.background.image`）に入れても、公開した LP に画像は出ない。**公開の画像として上げ直し、その URL を使う。**
 
-1. `getCreatorMaterials` で使う画像の素材 ID を確かめる
-2. `getCreatorMaterialContentLinks`（`pathParams: { id: <素材ID> }`）で、`expiresAt` が `null` のリンクの `slug` を取る。期限付きのリンクは使わない
-3. `expiresAt` が `null` のリンクが無ければ、`postCreatorMaterialContentLink`（`pathParams: { id: <素材ID> }`）で1本発行する（発行したリンクは期限なし）。書き込みなので、先にユーザーの承認を取る
-4. `<接続先の環境のホスト>/materials/<slug>` を組み立てて設定する。ホストは本番なら `https://mosh.jp`。接続先が分からなければユーザーに確認し、推測しない。`slug` を推測・創作しない
+上げ直すのは、`hearing-sheet.md`「画像の集め方」で使ってよいと確認が取れ、デザインに実際に使う画像だけ。上げ直した画像は URL を知っていれば誰でも見られるため、上げる前に「素材ライブラリの◯◯（非公開）を、LP 用に公開の画像として複製します」と伝えて承認を取る（使用可否の確認と同じ画面でまとめてよい）。上げた画像は MCP から削除できない。
 
-画像の共有URLは画面ではなく画像そのものを返すため、`src` に使える。
+1. `getCreatorMaterials` で使う画像の素材 ID を確かめ、`getCreatorMaterialImage` の `imageUrl`（署名付きURL・発行から1時間で失効）から `curl -sSf -o "<保存先>" "<imageUrl>"` で一時ディレクトリに取得する（上げ終えたら消す）。`file --mime-type -b "<保存先>"` で JPEG / PNG / WebP のどれかを確かめる。それ以外（HEIC・GIF など）なら上げ直さず、JPEG / PNG で送ってもらうか LP 編集画面から上げてもらう
+2. `postMeMediaUploadUrls`（`name`＝拡張子つきのファイル名、`type`＝`imageJpeg` / `imagePng` / `imageWebp`）で `moshMediaId` と `uploadUrl` を受け取る。**`isPrivate` は付けない**（省略で公開。非公開だと LP の読者が画像を取得できない）。`uploadUrl`（発行から15分で失効）へ `curl -sS -X PUT --fail-with-body --upload-file "<保存先>" "<uploadUrl>"` で送る（Content-Type は不要）。失効したら発行からやり直し、古い `moshMediaId` は捨てる
+3. `getMeMediaImage`（`pathParams: { moshMediaId }`）で処理状況を確かめる。返るのは `status` だけ（URL は返らない）。`processing` なら10秒ほど待って取り直す（最大6回）。`failed`、または6回とも `processing` なら2からやり直す
+4. `ready` になったら `<接続先の環境のホスト>/images/<moshMediaId>` を組み立てる。設定する前に `curl -sS -o /dev/null -w '%{http_code} %{content_type}' "<URL>"` で `200` と `image/` が返ることを確かめる（ログインなしで取れることの確認。ブラウザで開いて判断しない）。違えば設定せずプレースホルダ素材を置き、完了報告の仮置き一覧に「◯◯の写真は上げ直せなかったため仮画像のまま」と入れる。ホストは本番なら `https://mosh.jp`。接続先が分からなければユーザーに確認し、推測しない。`moshMediaId` を推測・創作しない
 
-- **`getCreatorMaterials` の `thumbnailUrl` と `getCreatorMaterialImage` の `imageUrl` は使わない（ツールの説明に「公開 URL」とあっても）。** どちらも発行から1時間で切れる署名付きURL（`X-Amz-` を含む）で、公開した LP の画像が1時間ほどで表示されなくなる
-- **LP に使った素材と共有リンクは削除しない。** 削除すると共有URLが止まり、LP の画像も表示されなくなる。ユーザーにもそう伝える
-- 既存の LP に `X-Amz-` を含む画像URLが入っていたら、`?` より前の部分を `getCreatorMaterials` の `thumbnailUrl` の `?` より前と照合して素材を特定し（`totalCount` まで `offset` でページを送って全件見る）、その素材の共有URLに置き換える。見つからなければユーザーに画像を確認する
+- シェルで curl を実行できない環境（Claude デスクトップ・ChatGPT など）ではこの手順は使えない。下の「画像・動画のアップロード」と同じく、LP 編集画面からのアップロードを案内し、下書きにはプレースホルダ素材を置いておく
+- **共有URL（`/materials/` を含むもの）、`getCreatorMaterials` の `thumbnailUrl`、`getCreatorMaterialImage` の `imageUrl` は `src`・背景画像に使わない（ツールの説明に「公開 URL」とあっても）。** 共有URLは画像を返さない。後ろの2つは発行から1時間で切れる署名付きURL（`X-Amz-` を含む）で、公開した LP の画像が1時間ほどで表示されなくなる
+- 既存の LP に `X-Amz-` を含む画像URLが入っていたら、`?` より前の部分を `getCreatorMaterials` の `thumbnailUrl` の `?` より前と照合して素材を特定し（`totalCount` まで `offset` でページを送って全件見る）、上の手順で上げ直した URL に置き換える。`/materials/<slug>` が入っていたら、画像の素材ごとに `getCreatorMaterialContentLinks`（`pathParams: { id: <素材ID> }`）を呼んで `slug` と照合して素材を特定し、同じく置き換える。見つからなければユーザーに画像を確認する
 
 ## 画像・動画のアップロード（MCP対応済み）
 

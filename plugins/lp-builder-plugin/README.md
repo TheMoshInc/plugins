@@ -32,6 +32,7 @@ This plugin contains only skill instructions and reference files. It does not ru
 - It uses the MOSH MCP server at `https://mcp.api.mosh.jp/`, which reads and changes data in your MOSH account only after you sign in.
 - When you ask it to use an image on your computer, Claude uploads the file with `curl` to a one-time upload URL that the MOSH server issues. The file goes only to MOSH's cloud storage.
 - For background and location photos only, it can search Wikimedia Commons (`https://commons.wikimedia.org/`) for CC0 or public domain photos. It downloads a photo and uploads it to MOSH only after you approve it.
+- To use an image from your MOSH file library on a landing page, Claude downloads it to a temporary file and uploads a copy to MOSH as a public image, only after you approve it. The original file stays private.
 - Where Claude can write files, it saves the hearing result as a Markdown file (`hearing_<date>.md`) in your current directory and reads earlier hearing files from the same place, including those from `creator-hearing-plugin`. In Claude Code, it also writes the HTML design to a file so you can open it in your browser.
 
 ## Installation
