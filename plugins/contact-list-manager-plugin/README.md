@@ -9,12 +9,14 @@ MOSH is a Japanese platform where creators sell courses, memberships, and servic
 - Searches and counts contacts, and shows one contact's details
 - Deletes contacts
 - Creates and renames contact tags, and adds or removes them by name or by search condition
+- Organizes contact tags into tag groups: lists, creates and renames groups, and moves tags between them
 - Starts a CSV import of email addresses
 
 ## Example prompts
 
 - How many email subscribers do I have?
 - Add the tag "Seminar attendee" to the LINE friends who joined in October.
+- Put my seminar tags into a tag group called "Seminars".
 - Import the email addresses in contacts.csv.
 
 ## Requirements
