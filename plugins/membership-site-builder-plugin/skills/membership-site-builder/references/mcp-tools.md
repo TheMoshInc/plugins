@@ -1,6 +1,6 @@
 # MCP Tool リファレンス
 
-membership-site-builder で使用する MCP ツール 23 件のパラメータ詳細。
+membership-site-builder で使用する MCP ツール 24 件のパラメータ詳細。
 
 > ツール名は OpenAPI の `operationId` で記載する。MCP クライアントが実際に提示するツール名にはサーバー識別子の接頭辞（例: `mcp__<server>__getCreatorMembershipSites`）が付くが、その形はユーザー環境により異なるため本ドキュメントでは付けない。
 
@@ -308,9 +308,9 @@ pathParams: { id, assetId }
 
 ユーザーには日本語の状態で伝える（「AI 要約を作成中です」など）。生成された要約・目次そのものは `aiDescription` / `aiChapters` で読める（コンテンツの概要・目次が空ならそこへ自動で入る）。
 
-## サムネイル画像
+## 画像（サムネイル・ヘッダーロゴ・ホーム画面アイコン・本文の画像）
 
-手順全体と失敗時の扱いは [media-upload.md](media-upload.md) の「サムネイル画像」。
+手順全体と失敗時の扱いは [media-upload.md](media-upload.md) の「サムネイル画像」「ヘッダーロゴ・ホーム画面アイコン」「本文の画像」。
 
 ### `postMeMediaUploadUrls` — 画像のアップロード先を発行
 
@@ -319,10 +319,18 @@ bodyParams: { name, type, isPrivate }
 ```
 
 - `name`: 拡張子つきのファイル名
-- `isPrivate`: 省略すると公開で発行される。用途で使い分けが逆になる（サムネイルは `true`、ヘッダーロゴ・ホーム画面アイコンは付けない）ため、[media-upload.md](media-upload.md) の各手順が正
-- `type`: サムネイルでは `imageJpeg` / `imagePng` / `imageWebp` のどれか。ほかの値（`applicationPdf` などのファイル、`imageHeic` / `imageHeif` を含む）も選べるが、それで発行した ID はサムネイルの登録で弾かれる
+- `isPrivate`: 省略すると公開で発行される。用途で使い分けが逆になる（サムネイルは `true`、ヘッダーロゴ・ホーム画面アイコン・本文の画像は付けない）ため、[media-upload.md](media-upload.md) の各手順が正
+- `type`: 画像では `imageJpeg` / `imagePng` / `imageWebp` のどれか。ほかの値（`applicationPdf` などのファイル、`imageHeic` / `imageHeif` を含む）も選べるが、それで発行した ID はサムネイルの登録で弾かれる
 
-レスポンスは `moshMediaId` / `uploadUrl`。**ファイル本体の PUT はこのツールでは行わない。** `uploadUrl` の有効期限は発行から 15 分で、過ぎたら発行し直す。PUT に `Content-Type` ヘッダーは要らない。画像の変換が終わったかを確かめるツールは無く、次の `postCreatorMembershipSiteImageAssets` の応答で分かる。
+レスポンスは `moshMediaId` / `uploadUrl`。**ファイル本体の PUT はこのツールでは行わない。** `uploadUrl` の有効期限は発行から 15 分で、過ぎたら発行し直す。PUT に `Content-Type` ヘッダーは要らない。画像の変換が終わったかは `getMeMediaImage` で確かめる。
+
+### `getMeMediaImage` — 上げた画像の変換状況を確認
+
+```
+pathParams: { moshMediaId }
+```
+
+`postMeMediaUploadUrls` で発行し PUT を済ませた画像の `status` を返す。`processing`（変換中。時間をおいて呼び直す）/ `ready`（使える）/ `failed`（使えない。発行からやり直す）。ログイン中のクリエイターが発行した ID 以外は見つからない。
 
 ### `postCreatorMembershipSiteImageAssets` — サムネイル画像を登録
 
