@@ -249,7 +249,7 @@ MOSHのAPIは `ACTIVE` 化時に埋め込み変数の可否を検証しない（
 - `CAROUSEL` → `{ messageType: "CAROUSEL", altText, carousels[] }`（1〜4件。各要素の `postbackActions` はキー省略不可 — 使わない場合は `null` を明示。各要素の `imageUrl` は手元の画像ファイルを MCP からアップロードして取得できる（シェルを実行できる環境だけ。使えない環境では管理画面で足してもらう）。手順は content-schema.md「`CAROUSEL`/`IMAGE_CAROUSEL`/`RICH_MESSAGE` の画像は MCP からアップロードできる」）
 - `IMAGE_CAROUSEL` → `{ messageType: "IMAGE_CAROUSEL", altText, imageCarousels[] }`（1〜4件。各要素の `image` も同様に MCP アップロードで取得可）
 - `VIDEO` → `{ messageType: "VIDEO", muxAssetId, previewMoshImageId }`（`muxAssetId` はユーザーから渡された mp4 を MCP からアップロードして取得できる（シェルを実行できる環境だけ。使えない環境では管理画面で足してもらう）。手順は content-schema.md「VIDEO の `muxAssetId` の取得方法」）
-  - **`previewMoshImageId` は保存の前に必ず `getMeMediaImage` で `status` が `ready` であることを確かめる**（ユーザーから渡された ID も同じ。保存時に検証されず、`processing` / `failed` のまま保存すると配信で画像が壊れる）。`processing` なら待って取り直し、`failed` ならその画像では保存せず上げ直しを頼む。ファイル共有の画像は非公開で使えない。上げ方は content-schema.md「`previewMoshImageId` の取得方法」
+  - **`previewMoshImageId` は、`postCreatorMediaUploadUrls` で上げた ID か、ユーザーから渡された ID だけを使う**（保存時に検証されず、推測した ID でも保存が通って配信で画像が壊れる）。処理状況を確かめるツールは無いので、上げたら PUT のあと10秒ほど待ってから保存する。ファイル共有の画像は非公開で使えない。上げ方は content-schema.md「`previewMoshImageId` の取得方法」
 - `RICH_MESSAGE` → `{ messageType: "RICH_MESSAGE", altText, imageUrl, imageWidth, imageHeight, splitPattern, cells[] }`（`imageUrl` も同様に MCP アップロードで取得可）
 
 `urlActions[]` の要素・カルーセル・画像カルーセル・リッチメッセージのマスは **`urlExpiration` のキーが必須**（新規は `null`、読んだ値はそのまま。期限の設定・変更は管理画面を案内）。詳細は content-schema.md「`urlExpiration`（URL の有効期限）」

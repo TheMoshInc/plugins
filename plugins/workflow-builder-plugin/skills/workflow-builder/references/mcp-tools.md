@@ -252,22 +252,16 @@ pathParams: { id }
 
 ## LINE メッセージ用の画像（`VIDEO` の `previewMoshImageId`、`CAROUSEL`/`IMAGE_CAROUSEL`/`RICH_MESSAGE` の画像URL）
 
-**`postMeMediaUploadUrls`** — 画像のアップロード先 URL を発行
+**`postCreatorMediaUploadUrls`** — 画像のアップロード先 URL を発行
 
 ```
-bodyParams: { name, type }
+bodyParams: { name, mimeType }
 ```
 
-- `name` は拡張子つきのファイル名、`type` は `imageJpeg` / `imagePng`。**`isPrivate` は付けない**（省略で公開。非公開だと LINE が画像を取得できない）
-- 返り値: `{ moshMediaId, uploadUrl }`。`uploadUrl` は**発行から15分で失効**し、実体を Bash から PUT する（この PUT は MCP が代行しない）
-
-**`getMeMediaImage`** — 画像の処理状況を取得
-
-```
-pathParams: { moshMediaId }
-```
-
-- 返るのは `status`（`processing` / `ready` / `failed`）だけで、画像の URL は返らない。`ready` になってから使う
+- `name` は拡張子つきのファイル名、`mimeType` は `image/jpeg` / `image/png`。画像は公開で、今いるテナントのオーナーの持ち物として作られる
+- 返り値: `{ moshMediaId, fileKey, uploadUrl }`。`fileKey` は使わない。`uploadUrl` は**発行から15分で失効**し、実体を Bash から PUT する（この PUT は MCP が代行しない）
+- 処理状況を確かめるツールは無い。PUT のあと10秒ほど待ってから使う
+- `postMeMediaUploadUrls` は使わない。ログイン中の本人の持ち物になり、チームに切り替えたメンバーが退会すると画像が消える
 - 手順と使い道は [content-schema.md](./content-schema.md) の「`previewMoshImageId` の取得方法」「`CAROUSEL`/`IMAGE_CAROUSEL`/`RICH_MESSAGE` の画像は MCP からアップロードできる」参照
 
 ## 更新

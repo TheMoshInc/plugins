@@ -314,12 +314,12 @@ ImageCarouselItem の形（`postbackActions`・`urlExpiration` の仕様は Caro
 **画像・動画を MCP から上げられるのは、シェル（Bash など）を実行できる環境だけ**: 下の `CAROUSEL`/`IMAGE_CAROUSEL`/`RICH_MESSAGE` の画像、`VIDEO` の動画とサムネイルは、MCP が発行した URL へファイル本体を `curl` で送る手順で、この送信は MCP が代行しない。最初に、手元のファイルを読めて、外部の URL へ送信できるシェルがあるかで分ける（シェルがあっても、ファイルが見えない・外へ送れない環境は「使えない」側）。分からなければ、`curl` の PUT が失敗した時点で「使えない」側に切り替える。
 
 - **シェルが使える（Claude Code・Codex など）**: 下の手順で上げる。上げる前に容量を測り（`wc -c < "<ファイルパス>"` など）、上限（画像 10MB、動画のサムネイル 1MB、動画 200MB）を超えていたら上げない。リッチメッセージの画像は縦横も測り（macOS は `sips -g pixelWidth -g pixelHeight "<ファイルパス>"`、それ以外は `file "<ファイルパス>"` の出力にある `W x H` か ImageMagick の `identify -format "%w %h" "<ファイルパス>"`）、縦横それぞれ 300〜1024px で、高さが幅の3倍以下であることを確かめる。どれでも測れないときは推測せず、ユーザーに縦横を確認する。測った値を `imageWidth` / `imageHeight` に入れる。条件を外れたときの縮小・切り抜き・形式変換はユーザーの意図を変えるので、どうするか確認してから行う
-- **シェルが使えない（Claude のデスクトップ・Web、ChatGPT など）**: 手元のファイルは MCP から上げられない。ただし、ユーザーが実在する公開の画像URLを持っている場合（`CAROUSEL`/`IMAGE_CAROUSEL`/`RICH_MESSAGE`）や、管理画面などで上げ済みの画像の ID を渡された場合（`previewMoshImageId`。下の手順3で `ready` を確かめる）は、MCP だけで設定できる。リッチメッセージに外部の URL を使うときは寸法を測れないので、`imageWidth` / `imageHeight` をユーザーに確認する。それ以外は、ワークフロー本体を MCP で作り、画像・動画のメッセージだけ MOSH の管理画面のワークフロー編集で足してもらう。そのワークフローの編集画面の URL（`<接続先の環境のホスト>/creator/scenarios/<ワークフローの id>/edit`。本番なら `https://mosh.jp/creator/scenarios/<id>/edit`。id は `postCreatorScenario` の返り値）を伝える。案内では条件を数値で伝える（画像は JPEG か PNG・10MB 以下、リッチメッセージの画像は縦横 300〜1024px・高さは幅の3倍まで、動画は mp4・200MB 以下、動画のサムネイルは JPEG か PNG・1MB 以下）。画像の URL・`moshMediaId`・`muxAssetId` を推測して入れない
+- **シェルが使えない（Claude のデスクトップ・Web、ChatGPT など）**: 手元のファイルは MCP から上げられない。ただし、ユーザーが実在する公開の画像URLを持っている場合（`CAROUSEL`/`IMAGE_CAROUSEL`/`RICH_MESSAGE`）や、管理画面などで上げ済みの画像の ID を渡された場合（`previewMoshImageId`）は、MCP だけで設定できる。リッチメッセージに外部の URL を使うときは寸法を測れないので、`imageWidth` / `imageHeight` をユーザーに確認する。それ以外は、ワークフロー本体を MCP で作り、画像・動画のメッセージだけ MOSH の管理画面のワークフロー編集で足してもらう。そのワークフローの編集画面の URL（`<接続先の環境のホスト>/creator/scenarios/<ワークフローの id>/edit`。本番なら `https://mosh.jp/creator/scenarios/<id>/edit`。id は `postCreatorScenario` の返り値）を伝える。案内では条件を数値で伝える（画像は JPEG か PNG・10MB 以下、リッチメッセージの画像は縦横 300〜1024px・高さは幅の3倍まで、動画は mp4・200MB 以下、動画のサムネイルは JPEG か PNG・1MB 以下）。画像の URL・`moshMediaId`・`muxAssetId` を推測して入れない
 
 **`CAROUSEL`（`imageUrl`）/ `IMAGE_CAROUSEL`（`image`）/ `RICH_MESSAGE`（`imageUrl`）の画像は MCP からアップロードできる（MCP対応済み）**: これらはスキーマ上 `format: uri` の単なる文字列で、ID ではなく URL を入れる。ユーザーから渡された画像ファイルがある場合、`VIDEO` の `previewMoshImageId` と同じ手順で**公開の画像**として上げ、その画像の URL を組み立てて `imageUrl`/`image` に設定する。
 
 1. 画像は **JPEG か PNG** に限る（LINE が受け付ける形式。WebP・GIF はアップロードできても配信で使えない）
-2. 下の「`previewMoshImageId` の取得方法」の手順1〜3と同じ手順（`postMeMediaUploadUrls` は `isPrivate` を付けない → `uploadUrl` へ PUT → `getMeMediaImage` で `ready` を確かめる）で、`ready` になった `moshMediaId` を得る。ユーザーから `moshMediaId` を渡された場合も、手順3（`ready` の確認）から行う
+2. 下の「`previewMoshImageId` の取得方法」の手順1〜3と同じ手順（`postCreatorMediaUploadUrls` → `uploadUrl` へ PUT → 10秒ほど待つ）で `moshMediaId` を得る。ユーザーから `moshMediaId` を渡された場合はそのまま使う
 3. `<接続先の環境のホスト>/images/<moshMediaId>` を組み立てて設定する。ホストは本番なら `https://mosh.jp`。接続先が分からなければユーザーに確認し、推測しない。`moshMediaId` を推測・創作しない
 
 - **ファイル共有（`postCreatorMaterialImageUpload` / `postCreatorMaterialImage`）で上げた画像と、その共有URL（`/materials/<slug>`）は使わない。** 共有URLは画像そのものではなく閲覧用のページを返すため、LINE で画像として表示されない（ファイル共有の画像自体も非公開で、ID を流用しても使えない）
@@ -338,12 +338,14 @@ ImageCarouselItem の形（`postbackActions`・`urlExpiration` の仕様は Caro
 
 **`previewMoshImageId`（動画のサムネイル代わりに表示する静止画）の取得方法**: `muxAssetId` と異なりサーバー側で実在検証されないため、捏造すると「保存はできるが配信時に壊れた画像になる」無言の失敗になる。`previewMoshImageId` は MOSH 共通の「Core Media（画像）」ID で、**公開**の画像でなければならない。次の手順で取得する。
 
-1. `postMeMediaUploadUrls` に `name`（拡張子つきのファイル名）と `type`（`imageJpeg` / `imagePng`）を渡し、`moshMediaId` と `uploadUrl` を受け取る。**`isPrivate` は付けない**（省略で公開になる。非公開だと LINE が画像を取得できない）
+1. `postCreatorMediaUploadUrls` に `name`（拡張子つきのファイル名）と `mimeType`（JPEG は `image/jpeg`、PNG は `image/png`）を渡し、`moshMediaId` と `uploadUrl` を受け取る。画像は公開で、今いるテナントのオーナーの持ち物として作られる
 2. `uploadUrl`（**発行から15分で失効**）へ Bash で `curl -sS -X PUT --fail-with-body --upload-file "<ファイルパス>" "<uploadUrl>"` を実行する（Content-Type は不要）。失効後に失敗したら手順1からやり直す（`moshMediaId` も変わるため古い値は使わない）
-3. `getMeMediaImage`（`moshMediaId`）で処理状況を確かめる。`processing` なら10秒ほど待って取り直す（最大6回）。`failed`、または6回とも `processing` なら手順1からやり直す
-4. `ready` になった `moshMediaId` を `previewMoshImageId` に設定する
+3. 処理状況を確かめるツールは無い。PUT が成功してから10秒ほど待つ
+4. `moshMediaId` を `previewMoshImageId` に設定する
 
-ユーザーから「アップロード済み」として ID を渡された場合も、手順3（`getMeMediaImage` で `ready` を確認）から行う。
+ユーザーから「アップロード済み」として ID を渡された場合は、その ID をそのまま使う（処理状況は確かめられない）。
+
+**`postMeMediaUploadUrls` は使わない。** ログイン中の本人の持ち物になるため、チームに切り替えたメンバーが上げると、そのメンバーが退会したときに画像が消え、配信で画像が表示されなくなる。
 
 **ファイル共有（`postCreatorMaterialImageUpload` / `postCreatorMaterialImage`）で上げた画像は使わない。** ファイル共有の画像は非公開のため、サムネイルとして表示できない。確実な取得経路が用意できない場合（ユーザーが画像を渡せない等）は、捏造せず VIDEO メッセージの追加を保留してユーザーに相談する。
 
