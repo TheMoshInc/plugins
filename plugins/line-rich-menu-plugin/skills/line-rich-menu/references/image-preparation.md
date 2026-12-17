@@ -7,7 +7,7 @@
 | どこで | 何を検証するか |
 |---|---|
 | 管理画面（ブラウザ） | 形式 JPEG/PNG・1MB 以下・px 完全一致（MCP では通らない） |
-| アップロード枠の発行（`postMeMediaUploadUrls`） | 形式 JPEG/PNG/**WebP** だけ |
+| アップロード枠の発行（`postCreatorMediaUploadUrls`） | メディアの種類（画像・動画など）を判定できる MIME タイプかだけ |
 | リッチメニューの作成・更新 | **画像を取得できるかだけ。** 解像度・容量・形式は見ずに LINE へ転送する |
 
 したがって:
@@ -55,15 +55,16 @@ sips -s format jpeg -s formatOptions 80 "<入力>" --out "<出力>.jpg"  # 1MB �
 
 **アップロードは、作成・更新の承認を得た後に行う**（SKILL.md 承認の判定表）。承認前に済ませてよいのは手順1〜3（実測・加工）まで。却下された場合に使われない画像を残さないため。**識別子を推測・創作しない。**
 
-1. `postMeMediaUploadUrls` に `name`（拡張子つきのファイル名）と `type`（JPEG は `imageJpeg`、PNG は `imagePng`）を渡し、`moshMediaId` と `uploadUrl` を受け取る。**`isPrivate` は付けない**（省略で公開になる。非公開の画像はリッチメニューの作成・更新で取得できずエラーになる）
-2. 本体を送る（`uploadUrl` は発行から15分で失効。切れたら1からやり直し、古い `moshMediaId` は捨てる。Content-Type は付けなくてよい）
+1. `postCreatorMediaUploadUrls` に `name`（拡張子つきのファイル名）と `mimeType`（JPEG は `image/jpeg`、PNG は `image/png`）を渡し、`moshMediaId` と `uploadUrl` を受け取る。画像は公開で、今いるテナントのオーナーの持ち物として作られる
+2. 本体を送る（`uploadUrl` は発行から15分で失効。切れたら1からやり直し、古い `moshMediaId` は捨てる）
 
    ```bash
    curl -sS -X PUT --fail-with-body --upload-file "<画像パス>" "<uploadUrl>"
    ```
 
-3. `getMeMediaImage`（`moshMediaId`）で処理状況を確かめる。`processing` なら10秒ほど待って取り直す（最大6回）。**`ready` になるまで作成・更新に進まない。** `failed`、または6回とも `processing` なら1からやり直す（古い `moshMediaId` は捨てる）
-4. `ready` になった `moshMediaId` を `backgroundMoshImageId` に入れる
+3. 処理状況を確かめるツールは無い。PUT が終わってから10秒ほど待ち、`moshMediaId` を `backgroundMoshImageId` に入れる。処理が終わる前に作成・更新すると「背景画像の取得に失敗しました。」になるので、SKILL.md「エラーが返ったとき」に従って送り直す
+
+- **`postMeMediaUploadUrls` は使わない。** ログイン中の本人の持ち物になるため、チームに切り替えたメンバーが上げると、そのメンバーが退会したときに画像が消え、背景画像が表示されなくなる
 
 - **ファイル共有（`postCreatorMaterialImageUpload` / `postCreatorMaterialImage` / `getCreatorMaterialImage`）の画像は使わない。** ファイル共有の画像は非公開のため、リッチメニューの作成・更新で取得できず「背景画像の取得に失敗しました。」になる。ファイル共有にある画像を使いたいと言われたら、元の画像ファイルを渡してもらい、上の手順で上げ直す
 

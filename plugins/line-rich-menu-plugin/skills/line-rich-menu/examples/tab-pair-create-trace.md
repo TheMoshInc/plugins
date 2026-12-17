@@ -41,7 +41,7 @@
 
 **4. 実行**
 
-画像を上げる（2枚とも同じ手順）: `postMeMediaUploadUrls`（`name` = "menu-first.png", `type` = "imagePng"。`isPrivate` は付けない）→ `curl` で `uploadUrl` へ PUT → `getMeMediaImage` で `status` が `ready` になるのを確かめる → `moshMediaId` を使う（menu-first = `01JAAAA...`、menu-member = `01JBBBB...`）。
+画像を上げる（2枚とも同じ手順）: `postCreatorMediaUploadUrls`（`name` = "menu-first.png", `mimeType` = "image/png"）→ `curl` で `uploadUrl` へ PUT → 10秒ほど待つ → `moshMediaId` を使う（menu-first = `01JAAAA...`、menu-member = `01JBBBB...`）。
 
 **① 『はじめての方』を作成** — `postCreatorLineRichMenu`。右のタブはまだ相手が無いので `null`。
 
@@ -66,7 +66,7 @@
 
 返り値 `{ "id": 1301 }`
 
-> 「背景画像の取得に失敗しました。」が返ったら再送しない。画像の上げ方を見直して上げ直す（SKILL.md「エラーが返ったとき」）。
+> 「背景画像の取得に失敗しました。」が返ったら、一覧で作られていないことを確かめてから、10秒ほど待って同じ内容で送り直す（最大5回。SKILL.md「エラーが返ったとき」）。
 
 **② 『受講生の方』を作成** — 左のタブに ① の id を指定する。
 
