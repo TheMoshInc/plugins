@@ -111,10 +111,10 @@
 
 **エラーが返ったときに「削除しました」と報告してはならない。** 一覧を呼び直して確かめる。
 
-## 背景画像のアップロード（`postCreatorMediaUploadUrls`）
+## 背景画像のアップロード（`postCreatorMediaUploadUrls` / `getMeMediaImage`）
 
 - `postCreatorMediaUploadUrls`: 引数は `name`（拡張子つき）/ `mimeType`（`image/jpeg` / `image/png`）。画像は公開で、今いるテナントのオーナーの持ち物として作られる。返り値は `moshMediaId`（これを `backgroundMoshImageId` に使う）と `uploadUrl`（有効期限15分。本体はこちらへ PUT する）。`fileKey` は使わない
-- 処理状況を確かめるツールは無い。PUT のあと10秒ほど待ってから作成・更新に使う
+- `getMeMediaImage`: 引数は `pathParams.moshMediaId`。`postCreatorMediaUploadUrls` で発行した画像にも使える（発行した本人がログインしているとき）。返るのは `status`（`processing` / `ready` / `failed`）だけで、画像の URL は返らない。`ready` になってから作成・更新に使う。404 は「ログイン中の本人が発行した記録が無い」という意味で、画像が壊れているとは限らない（扱いは [image-preparation.md](image-preparation.md) の手順4）
 - **ここでの検証は MIME タイプだけ。** リッチメニュー用の条件（[image-preparation.md](image-preparation.md)）は検証されないので、WebP や 1MB 超でも枠は発行される。条件は手元で満たしてから使う
 - `postMeMediaUploadUrls` は使わない。ログイン中の本人の持ち物になり、チームに切り替えたメンバーが退会すると画像が消える
 - ファイル共有のアップロード（`postCreatorMaterialImageUpload`）は使わない。ファイル共有の画像は非公開で、リッチメニューが取得できない
@@ -133,7 +133,7 @@ MCP のツール結果には HTTP ステータスコードが含まれず、メ�
 | 指定されたタグが見つかりません | `contactTagId` に自分のタグでないIDがある | `getCreatorContactTags` で実在するIDに直す | 変わらない |
 | 切り替え先のリッチメニューが見つかりません | `richMenuSwitch` のIDが存在しない・**削除済み** | 一覧で実在するIDに直すか `null` にする（詳細取得の値をそのまま載せ直すと、削除済みの切り替え先がここで引っかかる） | 変わらない |
 | 切り替え先のリッチメニューを指定できません | 切り替え先が別の LINE公式アカウントのメニュー | 同じアカウントのメニューに直す | 変わらない |
-| 背景画像の取得に失敗しました | 上げた画像の処理が終わっていない / 画像の識別子が誤っている / **ファイル共有の画像（非公開）を指定した** | 上げた直後なら10秒ほど待って同じ内容で送り直す（最大5回。SKILL.md「エラーが返ったとき」）。それでも同じなら [image-preparation.md](image-preparation.md) の手順4で上げ直す | 変わらない（作成では切り替え用の別名だけ先に作られることがあるが無害） |
+| 背景画像の取得に失敗しました | 上げた画像の処理が終わっていない / 画像の識別子が誤っている / **ファイル共有の画像（非公開）を指定した** | 再送しない。[image-preparation.md](image-preparation.md) の手順4で上げ方を見直し、`ready` を確かめた画像で上げ直す | 変わらない（作成では切り替え用の別名だけ先に作られることがあるが無害） |
 | LINEへのリッチメニュー操作に失敗しました | LINE 側が受け付けなかった（**作成・更新なら画像の解像度・容量・形式の不一致が最有力**だが、LINE 連携情報の失効など LINE 側の 4xx はすべて同じ文言になる。画像を確かめても分からなければ連携状態の確認を案内する。削除・デフォルト操作なら LINE の一時障害等） | 作成・更新はまず画像を確認する（[image-preparation.md](image-preparation.md)）。削除ならメニューが残っている可能性がある | **確定できない**。作成は一覧、更新は詳細取得、削除は一覧で確かめる |
 | 内部エラー（理由の書かれていないエラー） | LINE 側の 5xx 等 | 時間を置くかをユーザーに確認する | **確定できない**。上と同じく状態を確かめる |
 | 入力エラー（必須項目・文字数・件数・URL形式・余分なキー） | body の組み立て漏れ | 詳細取得の値を載せ直す（SKILL.md §A）。文字数は [menu-schema.md](menu-schema.md) の数え方 | 変わらない |

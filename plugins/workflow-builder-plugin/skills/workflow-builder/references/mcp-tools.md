@@ -260,8 +260,17 @@ bodyParams: { name, mimeType }
 
 - `name` は拡張子つきのファイル名、`mimeType` は `image/jpeg` / `image/png`。画像は公開で、今いるテナントのオーナーの持ち物として作られる
 - 返り値: `{ moshMediaId, fileKey, uploadUrl }`。`fileKey` は使わない。`uploadUrl` は**発行から15分で失効**し、実体を Bash から PUT する（この PUT は MCP が代行しない）
-- 処理状況を確かめるツールは無い。PUT のあと10秒ほど待ってから使う
 - `postMeMediaUploadUrls` は使わない。ログイン中の本人の持ち物になり、チームに切り替えたメンバーが退会すると画像が消える
+
+**`getMeMediaImage`** — 画像の処理状況を取得
+
+```
+pathParams: { moshMediaId }
+```
+
+- `postCreatorMediaUploadUrls` で発行した画像にも使える（発行した本人がログインしているとき）
+- 返るのは `status`（`processing` / `ready` / `failed`）だけで、画像の URL は返らない。`ready` になってから使う
+- 404 は「ログイン中の本人が発行した記録が無い」という意味で、画像が壊れているとは限らない。扱いは content-schema.md の「ユーザーから ID を渡された場合」
 - 手順と使い道は [content-schema.md](./content-schema.md) の「`previewMoshImageId` の取得方法」「`CAROUSEL`/`IMAGE_CAROUSEL`/`RICH_MESSAGE` の画像は MCP からアップロードできる」参照
 
 ## 更新
