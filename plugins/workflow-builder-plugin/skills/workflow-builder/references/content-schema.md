@@ -200,7 +200,9 @@ ARCHIVED  : アーカイブ済（事実上の廃止）
 | `LINK_LINE_RICH_MENU` | `linkLineRichMenu` | `{ lineRichMenuId: number }` |
 | `UNLINK_LINE_RICH_MENU` | （なし） | 全詳細フィールド `null` |
 
-### action テンプレート（必ず8フィールド全部指定）
+どの actionType でも、上の詳細フィールドとは別に `isContinueOnFailure`（boolean・必須）を付ける（後述）。
+
+### action テンプレート（必ず9フィールド全部指定）
 
 ```json
 {
@@ -215,9 +217,17 @@ ARCHIVED  : アーカイブ済（事実上の廃止）
   "condition": null,
   "addContactTag": null,
   "removeContactTag": null,
-  "linkLineRichMenu": null
+  "linkLineRichMenu": null,
+  "isContinueOnFailure": false
 }
 ```
+
+### `isContinueOnFailure`（失敗しても次のステップへ進む）
+
+- `false`: そのステップで失敗した人は、そこでワークフローが止まる（従来の動作）。本ファイル・best-practices の「後続ステップも打ち切り」はこの場合の話
+- `true`: 失敗した人も次のステップへ進む。そのステップの実行は「失敗」ではなく「スキップ」として記録され、理由のコード（`errorCode` / `errorDetailCode`）は失敗と同じ体系で残る。エラーの種類（LINE 未連携・ブロック・コンタクト不在・送信エラー等）では区別しない
+- `WAIT_TIME` と `CONDITION` では無視され、`true` を送っても `false` で保存される（条件分岐の判定に失敗した人は、この設定に関係なく止まる）
+- `true` にしても失敗自体は防げない。コンテキスト適合表の △（紐付け未成立）や配信上限は、ステップを飛ばして次へ進むだけになる。「確実に届く」とは伝えない
 
 ## actionType 別: 個別フィールド詳細
 

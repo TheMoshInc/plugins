@@ -118,7 +118,7 @@ pathParams: { id }
 pathParams: { id }
 ```
 
-- 返却: `{ snapshots: [{ id, triggeredCount, completedCount, failedCount, startedAt }] }`。**稼働開始日時（`startedAt`）の新しい順**。`snapshots[0]` が最新のバージョン
+- 返却: `{ snapshots: [{ id, triggeredCount, completedCount, failedCount, startedAt }] }`。**稼働開始日時（`startedAt`）の新しい順**。`snapshots[0]` が最新のバージョン。この件数にスキップは出ないので、`failedCount` が 0 でも「全員に届いた」と言わない（届いたかはステップ別の `skippedCount` で見る）
 - `startedAt` はそのバージョンで稼働を始めた日時。**`snapshots[0].startedAt` を最後に公開した日として扱ってよい**（ユーザーに聞かなくてよい。編集せずに停止・再開しただけでバージョンが分かれるかは確認できていない）。バージョンの稼働終了日時は返らないので、あるバージョンの期間は「そのバージョンの `startedAt` 〜 1つ新しいバージョンの `startedAt`」と読む（最新のバージョンで今も動いているかは `getCreatorScenario` の `lifecycle` で確かめる）
 - バージョン全体の件数（`triggeredCount`＝開始した数 / `completedCount` / `failedCount`）。**延べ回数で、人数ではない**（同じ人が繰り返し対象になれば重ねて数える）。「◯人」と言い換えない。ステップごとの件数は下の `getCreatorScenariosExecutions` に `snapshotId` を渡して取る
 - 一度も稼働していなければ `snapshots: []`
@@ -136,7 +136,7 @@ queryParams: { snapshotId? }
 - 一度も稼働していないワークフロー（下書きのまま等）は **404**（「リソースが存在しません」）。エラーではなく「まだ実行されていない」と伝える
 
 - `LINE_KEYWORD_RESPONSE_MATCHED` の場合、`trigger.lineKeywordResponseMatchedTrigger` に `{ lineKeywordResponseId, name }`（キーワード応答の設定名）が入る（実機では未確認）。公開後に、申告された ID が意図したキーワード応答だったかを名前で確かめるのに使える
-- レスポンスは `trigger`（トリガー種別と設定）と `steps`（各ステージの `totalCount` / `completedCount` / `failedCount`）を含む集計サマリー
+- レスポンスは `trigger`（トリガー種別と設定）と `steps`（各ステージの `totalCount` / `completedCount` / `failedCount` / `skippedCount`）を含む集計サマリー。`totalCount` は3つの合計。`skippedCount` は失敗しても次へ進む設定（`isContinueOnFailure: true`）のステップで失敗した件数で、届いていないが次のステップへは進んでいる
 - 条件分岐の子ステップは `steps` 配列内に再帰的にネストされる
 - 各ステップの `stageSnapshotId` は、次の `getCreatorScenariosStageSnapshotExecutions` に渡す
 - 件数集計だけで足りる場合はこのツールで止める（個別の実行履歴は個人情報を含むため、必要なときだけ下のツールで取る）
@@ -149,9 +149,9 @@ queryParams: { page?, executionStatus? }
 ```
 
 - `id` はワークフローID、`stageSnapshotId` は `getCreatorScenariosExecutions` の `steps[].stageSnapshotId`（条件分岐の子ステップは `steps[].steps[]` の中）
-- `executionStatus`: `"COMPLETED_FAILED"`（既定・すべて）| `"COMPLETED"` | `"FAILED"`。「届かなかった人」を調べるときは `"FAILED"`
+- `executionStatus`: `"all"`（既定・成功／失敗／スキップすべて）| `"completed"` | `"failed"` | `"skipped"`。「届かなかった人」を調べるときは `"failed"`。失敗しても次へ進む設定（`isContinueOnFailure: true`）のステップで失敗した人は `"skipped"` に入る
 - 実行日時の新しい順に **1ページ50件**。`currentPage < totalPage` なら `page` を1つ増やして続きを取る。`totalPage` が `0` なら該当なし
-- 失敗理由は `errorCode` / `errorDetailCode` の組。成功した実行は両方とも空文字:
+- 失敗理由・スキップ理由は `errorCode` / `errorDetailCode` の組。成功した実行は両方とも空文字:
   - `QUOTA_LIMIT_ERROR` / `LINE_QUOTA_LIMIT`: LINE公式アカウントの配信上限超過 ／ `MOSH_QUOTA_LIMIT`: プランの配信上限超過
   - `TARGET_USER_NOT_FOUND` / `CONTACT_NOT_FOUND`・`GUEST_NOT_FOUND`: 送信先のコンタクト／ゲストが存在しない（紐付け未成立の典型）
   - `TARGET_RESOURCE_NOT_FOUND` / `CONTACT_TAG_NOT_FOUND`・`CREATOR_LINE_CHANNEL_NOT_FOUND`（連携解除）・`LINE_RICH_MENU_NOT_FOUND`

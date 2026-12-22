@@ -151,7 +151,7 @@ MOSHのAPIは `ACTIVE` 化時に埋め込み変数の可否を検証しない（
 
 ### 6. 公開後の確認（実行結果・届かなかった原因）
 
-「ちゃんと動いてる？」「届かなかった人がいる」と聞かれたら、`getCreatorScenariosExecutions` で各ステップの件数（`totalCount` / `completedCount` / `failedCount`）を見る。`failedCount` が 0 でなければ、該当ステップの `stageSnapshotId` で `getCreatorScenariosStageSnapshotExecutions`（`executionStatus: "FAILED"`）を取り、失敗理由ごとに件数を数えて日本語で伝える（コードの意味は [references/mcp-tools.md](references/mcp-tools.md)）。紐付け未成立（`CONTACT_NOT_FOUND` / `GUEST_NOT_FOUND`）が多いときは、[best-practices.md](references/best-practices.md) のコンテキスト適合表の △ に当たっていないかを疑う。個人情報を含むため、個人を特定する一覧は求められたときだけ出す。
+「ちゃんと動いてる？」「届かなかった人がいる」と聞かれたら、`getCreatorScenariosExecutions` で各ステップの件数（`totalCount` / `completedCount` / `failedCount` / `skippedCount`）を見る。`failedCount` が 0 でなければ、該当ステップの `stageSnapshotId` で `getCreatorScenariosStageSnapshotExecutions`（`executionStatus: "failed"`）を取り、失敗理由ごとに件数を数えて日本語で伝える。失敗しても次へ進む設定（`isContinueOnFailure: true`）のステップは、失敗が「スキップ」として記録されて次へ進むので、`skippedCount` が 0 でなければ `executionStatus: "skipped"` でも取り、スキップの理由（失敗理由と同じコード）を数えて伝える。スキップした人は届いていないが、次のステップへは進んでいる（コードの意味は [references/mcp-tools.md](references/mcp-tools.md)）。紐付け未成立（`CONTACT_NOT_FOUND` / `GUEST_NOT_FOUND`）が多いときは、[best-practices.md](references/best-practices.md) のコンテキスト適合表の △ に当たっていないかを疑う。個人情報を含むため、個人を特定する一覧は求められたときだけ出す。
 
 **件数が少ない・0件のとき、または「公開し直したら0件になった」「前の実績を見たい」と言われたら、バージョンをまたいで見る**。`getCreatorScenariosExecutions` は省略時に最新のバージョン（最後に公開した後）の分しか返さないため:
 
@@ -198,14 +198,17 @@ MOSHのAPIは `ACTIVE` 化時に埋め込み変数の可否を検証しない（
 
 ## 必須ルール
 
-### A. `action` は `actionType` + 7サブオブジェクト全て指定
+### A. `action` は `actionType` + 7サブオブジェクト + `isContinueOnFailure` を全て指定
 
-`scenarioAction` / `scenarioActionForUpdate` は型定義上、以下 8 フィールドが **全て required**:
+`scenarioAction` / `scenarioActionForUpdate` は型定義上、以下 9 フィールドが **全て required**:
 
 - `actionType`（enum）
 - `sendEmail` / `sendLineMessage` / `waitTime` / `condition` / `addContactTag` / `removeContactTag` / `linkLineRichMenu`
+- `isContinueOnFailure`（boolean。**失敗しても次のステップへ進むか**。書き忘れると弾かれる）
 
 実態は `actionType` に対応する 1 フィールドだけを実オブジェクトで埋め、**残り 6 つは `null` を明示**する。`undefined` ではなく `null`。`actionType` には `LINK_LINE_RICH_MENU`（`linkLineRichMenu` を設定）と `UNLINK_LINE_RICH_MENU`（詳細フィールドを持たず全て `null`）も追加されている。
+
+`isContinueOnFailure` は新しく作るステップでは `false`（従来どおり、失敗したらその人のワークフローを止める）。既存のワークフローを読んで送り直すときは読んだ値を残す。条件分岐の中（`branches[].stages[].action`）のステップにも付ける。`true` を提案するのは、ユーザーが「失敗しても続けたい」と言ったとき、または一部の人が失敗しても後続を止めたくない設計（例: LINE が届かない人にも後続のメールは送りたい）のとき。意味と注意は [references/content-schema.md](references/content-schema.md) の「`isContinueOnFailure`」。
 
 ```json
 {
@@ -216,7 +219,8 @@ MOSHのAPIは `ACTIVE` 化時に埋め込み変数の可否を検証しない（
   "condition": null,
   "addContactTag": null,
   "removeContactTag": null,
-  "linkLineRichMenu": null
+  "linkLineRichMenu": null,
+  "isContinueOnFailure": false
 }
 ```
 

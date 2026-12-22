@@ -65,7 +65,7 @@
 
 `getCreatorScenariosExecutions` は **`snapshotId` を省略すると最新のバージョンの分だけ**を返す。編集して公開し直すと新しいバージョンができ、最新のバージョンの件数は 0 から数え直しになる（前のバージョンの実績は消えない）。最新のバージョンだけを見ると「実績0件」が「壊れている」のか「昨日公開し直したばかり」なのか区別できないので、次の順で見る:
 
-1. `getCreatorScenarioSnapshots`（`pathParams: { id }`）でバージョンの一覧を取る。返却は `{ snapshots: [{ id, triggeredCount, completedCount, failedCount, startedAt }] }` で、**稼働開始日時の新しい順**。空配列なら一度も稼働していない
+1. `getCreatorScenarioSnapshots`（`pathParams: { id }`）でバージョンの一覧を取る。返却は `{ snapshots: [{ id, triggeredCount, completedCount, failedCount, startedAt }] }` で、**稼働開始日時の新しい順**。空配列なら一度も稼働していない。この件数にスキップは出ない（届いたかはステップ別の `skippedCount` で見る）
 2. **最後に公開した日＝`snapshots[0].startedAt`**。ユーザーに聞かずに確定できる。各バージョンの期間は「そのバージョンの `startedAt` 〜 1つ新しいバージョンの `startedAt`」（稼働終了日時は返らないため、途中で停止していた期間は分からない）
 3. バージョンごとの件数（`triggeredCount` ほか。延べ回数で人数ではないので、「◯人」と言い換えない）で、どのバージョンに実績があるかを先に見る
 4. 最新のバージョンが浅い（SKILL.md 必須ルール B の観測不足）なら、実績のある前のバージョンの `id` を `getCreatorScenariosExecutions` の `queryParams.snapshotId` に渡し、ステップ別の件数を取る。失敗理由もそのバージョンの `stageSnapshotId` で取れる
@@ -81,7 +81,7 @@
 {
   trigger: { type, <type別サブオブジェクト> },
   steps: [
-    { stageSnapshotId, type, waitTime, totalCount, completedCount, failedCount, steps: [...] },
+    { stageSnapshotId, type, waitTime, totalCount, completedCount, failedCount, skippedCount, steps: [...] },
     ...
   ]
 }
@@ -105,10 +105,11 @@
 | 項目 | 意味 | 落とし穴 |
 |---|---|---|
 | `steps[0]` | トリガーステージ（先頭）。以降 `steps` は上流→下流の順 | — |
-| `totalCount` | **`completedCount` + `failedCount` のみ** | 待機中（SCHEDULED）とキャンセル（CANCELED）は含まれない。WAIT_TIME 直後の件数減は「待機中の人が見えていないだけ」で正常 |
+| `totalCount` | **`completedCount` + `failedCount` + `skippedCount` のみ** | 待機中（SCHEDULED）とキャンセル（CANCELED）は含まれない。WAIT_TIME 直後の件数減は「待機中の人が見えていないだけ」で正常 |
 | トリガーの件数の読み方 | **実行履歴のレコード数（延べ回数）で、人数ではない** | 反応頻度が `毎回`（キーワード応答 `everyTime` / 流入経路 `conversionFrequencyType: everyTime`）だと、同じ人が繰り返すたびに増える。`初回のみ` なら1人1回まで。件数を人数として読み上げない |
 | `completedCount` | 正常に実行できた件数 | CONDITION では「条件が false だった人」も COMPLETED に含まれる |
 | `failedCount` | 実行できなかった件数 | 「条件に合わなかった」ではない（下の原因コード辞書） |
+| `skippedCount` | 実行できなかったが、失敗しても次へ進む設定（`isContinueOnFailure: true`）なので次のステップへ進んだ件数 | **失敗の一種**。`failedCount` が 0 でもここが多ければ届いていない。理由コードは失敗と同じ体系 |
 | `waitTime` | WAIT_TIME ステージのみ非 null。`{waitTimeType, actionDate, actionAfterDays(0-30), actionHours, actionMinutes}` | 待機の長さは `actionAfterDays` で読む |
 | `steps[].steps` | CONDITION の分岐先サブツリー（CONDITION 以外では空配列） | **どちらの `matchValue` に対応するかは下記の通り未検証** |
 | 404 | **一度も稼働していない**（スナップショット不在）／トリガーステージが特定できない | エラー扱いしない |
@@ -126,7 +127,7 @@
 
 `getCreatorScenariosStageSnapshotExecutions` で、ステップ1つの実行対象ごとの `errorCode` / `errorDetailCode` を取れる（`getCreatorScenariosExecutions` の `steps[].stageSnapshotId` を渡す。条件分岐の子ステップは `steps[].steps[]` の中）。使い方:
 
-- `executionStatus: FAILED` で絞る。**1ページ50件・新しい順**。`currentPage < totalPage` なら `page` を進める。件数が多いときは先頭の数ページを見て、理由の割合を「直近の傾向」として伝える（全件を数えたと言わない）
+- `executionStatus: failed` で絞る（値は `all` / `completed` / `failed` / `skipped`。失敗しても次へ進む設定＝`isContinueOnFailure: true` のステップで失敗した人は `skipped` に入り、理由コードは失敗と同じ体系）。**1ページ50件・新しい順**。`currentPage < totalPage` なら `page` を進める。件数が多いときは先頭の数ページを見て、理由の割合を「直近の傾向」として伝える（全件を数えたと言わない）
 - 理由コードは**事実**として提示してよい（下表の「意味」）。「なぜその設定にしたか」は引き続き仮説で、下表の「疑うべき設定ミス」から最も確からしい1つを添える
 - **個人情報（表示名・メールアドレス）を含む**。レポートには理由ごとの件数だけを書き、個人を特定する情報は転記しない
 - 返却の形: `{ action, executions[], totalPage, currentPage }`。各 `executions[]` は `targetType`（例: `CONTACT_LINE`）、対象の `guest` / `contactLine` / `contactEmail`（該当しないものは `null`。表示名・アイコン URL を含む）、`executionStatus`、`errorCode` / `errorDetailCode`（成功は両方空文字）、`executedAt`。該当が無ければ `executions: []` で `totalPage: 0`

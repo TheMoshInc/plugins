@@ -57,7 +57,7 @@ description: MOSH のワークフロー（ステップ配信・シナリオ）�
    - **バージョンの一覧が空、または実績が 404 なら「一度も稼働していない」**。エラー扱いせず、レイヤー0の結果だけでレポートを完成させる（[§エラーが返ったとき](#エラーが返ったとき)）
 2. **最後に公開（稼働ON）した日**を `snapshots[0].startedAt` で確定する。`getCreatorScenariosExecutions` は省略時に**最新のバージョンの分だけ**を返すため、編集して公開し直した直後は 0 件に見える。最新のバージョンが浅い（必須ルール B の観測不足）のに前のバージョンがあるときは、**前のバージョンの `id` を `snapshotId` に渡して実績を取り、バージョンごとに分けて重ねる**（[references/data-model.md](references/data-model.md) の「バージョン（スナップショット）ごとの実績」）。最新のバージョンだけを見て「発火していません」と報告するのが最大の誤診断。逆に、**前のバージョンだけで起きた失敗を今のワークフローの `要修正` にしない**（今の構成で同じ失敗が起きうるかは構造から判定する）。前のバージョンについて分かるのはステップの種類まで。本文・件名を「今と同じ」「お礼のメール」などと書かない
 3. [references/review-checks.md](references/review-checks.md) の検査カタログ **L1-1〜L1-5** を適用する
-4. `failedCount` が 0 でないステージは、`getCreatorScenariosStageSnapshotExecutions`（`executionStatus: FAILED`）で失敗理由の内訳を取れる。個人情報を含むため、理由ごとの件数だけを出す（取り方・扱いは [references/data-model.md](references/data-model.md) の「失敗の原因コード」が正本）
+4. `failedCount` か `skippedCount` が 0 でないステージは、`getCreatorScenariosStageSnapshotExecutions`（`executionStatus: failed`）で失敗理由の内訳を取れる。失敗しても次へ進む設定（`isContinueOnFailure: true`）のステップは、失敗が「スキップ」として記録されて次へ進むので `executionStatus: skipped` でも内訳を取る。個人情報を含むため、理由ごとの件数だけを出す（取り方・扱いは [references/data-model.md](references/data-model.md) の「失敗の原因コード」が正本）
 
 ### 4. レポート
 
@@ -77,7 +77,7 @@ description: MOSH のワークフロー（ステップ配信・シナリオ）�
 
 ### C. `FAILED` は「条件に合わなかった」ではない
 
-条件分岐で false 側になった人は `FAILED` にならない（CONDITION 自体は `COMPLETED` のまま、進む先が変わるだけ）。`FAILED` は「対象コンタクト／ゲストが実行時点で解決できなかった・配信が拒否された」という別種の異常。また `totalCount` は **COMPLETED + FAILED のみ**で待機中（SCHEDULED）を含まないため、WAIT_TIME 直後の件数の落差を「離脱」と読まない（[references/data-model.md](references/data-model.md)）。
+条件分岐で false 側になった人は `FAILED` にならない（CONDITION 自体は `COMPLETED` のまま、進む先が変わるだけ）。`FAILED` は「対象コンタクト／ゲストが実行時点で解決できなかった・配信が拒否された」という別種の異常。`SKIPPED` も「実行できなかった」側で、失敗しても次へ進む設定（`isContinueOnFailure: true`）のステップで失敗した人が入る（`FAILED` と違い後続へ進む）。また `totalCount` は **COMPLETED + FAILED + SKIPPED のみ**で待機中（SCHEDULED）を含まないため、WAIT_TIME 直後の件数の落差を「離脱」と読まない（[references/data-model.md](references/data-model.md)）。
 
 ### D. 構造の「仕様としての妥当性」判定は builder が正本（埋め込み変数を除く）
 
@@ -127,7 +127,7 @@ description: MOSH のワークフロー（ステップ配信・シナリオ）�
 
 MCP 側に以下が無いため、本スキルには原理的に埋められない穴がある。**ユーザー（PM）が MCP へ開発依頼するための記録**であり、本スキルでは実装しない。
 
-1. **`getCreatorScenariosExecutions` の拡張**: 現状はステージごとに `totalCount` / `completedCount` / `failedCount` しか返らない。①`scheduledCount` / `canceledCount`（待機中の人数が見えず、WAIT_TIME を跨ぐ落差を実数で説明できない）②各ステージエントリへの構造側 `handle` の同梱（実績と構造・分岐の対応づけが今は確定できない）——の2点が欲しい。なお失敗理由（`errorCode` / `errorDetailCode`）の内訳は `getCreatorScenariosStageSnapshotExecutions` で取れるようになったが、1ページ50件の対象者単位の返却で、理由別の件数を返すツールは無い（全ページを取って数える必要がある）
+1. **`getCreatorScenariosExecutions` の拡張**: 現状はステージごとに `totalCount` / `completedCount` / `failedCount` / `skippedCount` しか返らない。①`scheduledCount` / `canceledCount`（待機中の人数が見えず、WAIT_TIME を跨ぐ落差を実数で説明できない）②各ステージエントリへの構造側 `handle` の同梱（実績と構造・分岐の対応づけが今は確定できない）——の2点が欲しい。なお失敗理由（`errorCode` / `errorDetailCode`）の内訳は `getCreatorScenariosStageSnapshotExecutions` で取れるようになったが、1ページ50件の対象者単位の返却で、理由別の件数を返すツールは無い（全ページを取って数える必要がある）
 2. **「商品」として作られていない旧来のサービス（イベント・プライベートタイプ・予約）を ID で検索・取得する MCP ツールが無い**: `serviceId` は「商品」化されていれば `getCreatorProducts`→`getCreatorProductPlans` の `moshServiceId` で解決できるが、**商品化されていないサービスはこの方法では見つからない**。売上明細（`getCreatorPaymentSalesOrders` の `moshServiceIds` 絞り込み）で該当注文を探す代替も、購入実績が無ければ同様に空振りする。`productId`/`productPlanId` を必要とせず `serviceId` 単体で商品名・プラン名（またはイベント等の名称）を引ける手段が無い
 3. **前のバージョンの設定内容が取れない**: バージョンを指定すればトリガー・ステップの種類・待ち時間・分岐の形までは返るが、メッセージ本文・条件分岐の条件・付けるタグなどの設定内容は取れない。バージョンの稼働終了日時（停止した日時）も返らない。バージョンごとの実績の差が「何を変えたせいか」は、ユーザーの編集の記録に頼るしかない
 4. **紐付けの入口の有無を一覧だけで判別できない**（S-9a）: ①一斉配信の一覧アイテム（`contactEmailMessagesItem` / `contactLineMessagesItem`）に `isTrackingEnabled` と本文が無く、詳細を 1 件ずつ開く必要がある（「トラッキング有効かつ URL を含む配信済みメッセージ」を一覧側で絞れるフィルタが欲しい）②リッチメニューの一覧・詳細からゲートウェイリンク化の有無が読めない（詳細にはタップ時 URL・postback・メニュー切替しか無い）
