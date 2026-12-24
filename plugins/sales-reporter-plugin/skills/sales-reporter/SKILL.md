@@ -34,7 +34,7 @@ MCP ツール（売上系の `getCreatorPaymentSalesOrdersSummary` / `getCreator
 - **返金・キャンセル操作などの更新系**（提供していない。参照専用）
 - **顧客ごとの売上ランキング・LTV の一覧**（提供していない。特定のゲストの合計だけは `postCreatorPaymentSalesAggregate` で取れる）
 - **顧客の検索・申込履歴**は `customer-manager`。LP 作成は `lp-builder`、ワークフロー作成は `workflow-builder`
-- **商品ごとの販売状況（今月の決済額・サブスク購読者数）**は `getCreatorProductSalesStatus`（`product-navigator`）の領域で、売上とは数え方が違う。本スキルの数値と混ぜない
+- **商品ごとの販売状況（直近30日の決済金額・申し込み件数、現時点のサブスク購読者数）**は `getCreatorProductSalesStatus`（`product-navigator`）の領域で、売上とは数え方が違う。本スキルの数値と混ぜない
 
 ## ツールの使い分け
 

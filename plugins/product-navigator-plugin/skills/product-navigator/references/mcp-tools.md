@@ -56,14 +56,14 @@ pathParams: { productId, productPlanId }
 
 ## 商品の販売状況
 
-**`getCreatorProductSalesStatus`** — 商品の今月の販売状況（全プラン合算）を取得
+**`getCreatorProductSalesStatus`** — 商品の販売状況（全プラン合算）を取得
 
 ```
 pathParams: { productId }
 ```
 
 - `productId`: `getCreatorProducts` の結果の `id` を渡す
-- 期間の指定はできない（常に今月分・現時点）
+- 期間の指定はできない（決済金額と申し込み件数は常に直近30日、サブスク購読者は現時点）
 - 自分が所有していない・存在しない商品を指定すると「見つからない」エラーが返る
 
-レスポンス: `{ paymentAmount, applicantsCount, subscribersCount }`。各項目の意味は [content-schema.md](content-schema.md) の「販売状況」節。
+レスポンス: `{ paymentAmount, applicationsCount, subscribersCount }`。各項目の意味は [content-schema.md](content-schema.md) の「販売状況」節。`applicantsCount` も返るが、`applicationsCount` と同じ値（人数ではなく件数）で削除予定なので使わない。

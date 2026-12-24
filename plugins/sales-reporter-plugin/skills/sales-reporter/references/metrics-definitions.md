@@ -60,7 +60,7 @@
 
 金額・件数は分けて取った値を合算してよい。365 日を超える期間の申込者数を求められたときの対応は [playbooks.md](playbooks.md) の 6。
 
-`getCreatorProductsApplications` / `getCreatorProductsApplicationsSummary` の「申込人数」は名前に反して**件数**で、上記の申込者数（人数）とは別の数値（定義は次節）。`getCreatorProductSalesStatus` の「今月の申込者数」も数え方・対象範囲が違う。混ぜて比べない。
+`getCreatorProductsApplications` / `getCreatorProductsApplicationsSummary` の「申込人数」は名前に反して**件数**で、上記の申込者数（人数）とは別の数値（定義は次節）。`getCreatorProductSalesStatus` の「申し込み件数」（直近30日・支払い済みの買い切りだけの件数。0 円と現地払いの申込も含む）も数え方・対象範囲が違う。混ぜて比べない。
 
 ## 新規申込の件数の定義（`getCreatorProductsApplications` / `getCreatorProductsApplicationsSummary`）
 
